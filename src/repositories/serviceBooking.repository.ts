@@ -2,6 +2,17 @@ import { prisma } from '../config/database';
 import { BookingStatus, Prisma } from '@prisma/client';
 import { ServiceBookingQueryParams } from '@formerbench/shared';
 
+export interface ServiceBookingScope {
+  serviceSlug?: string;
+  /** Comma-separated list (or array) of service slugs to leave out. */
+  excludeServiceSlugs?: string | string[];
+}
+
+const parseSlugList = (value?: string | string[]): string[] =>
+  (Array.isArray(value) ? value : String(value || '').split(','))
+    .map((slug) => slug.trim())
+    .filter(Boolean);
+
 export class ServiceBookingRepository {
   async create(data: {
     bookingReference: string;
@@ -45,16 +56,28 @@ export class ServiceBookingRepository {
     });
   }
 
-  async findAll(params: ServiceBookingQueryParams) {
+  /**
+   * Scopes a query to one service module. `excludeServiceSlugs` lets the general
+   * Service Bookings view leave out modules that have their own admin screens
+   * (Crop Doctor, Crop Calendar) on the server, so pagination and counts match.
+   */
+  private buildScopeWhere(scope: ServiceBookingScope): Prisma.ServiceBookingWhereInput {
+    const where: Prisma.ServiceBookingWhereInput = {};
+    if (scope.serviceSlug && scope.serviceSlug !== 'all') {
+      where.serviceSlug = scope.serviceSlug;
+    } else {
+      const excluded = parseSlugList(scope.excludeServiceSlugs);
+      if (excluded.length > 0) where.serviceSlug = { notIn: excluded };
+    }
+    return where;
+  }
+
+  async findAll(params: ServiceBookingQueryParams & ServiceBookingScope) {
     const page = Number(params.page) > 0 ? Number(params.page) : 1;
     const limit = Number(params.limit) > 0 ? Number(params.limit) : 15;
     const skip = (page - 1) * limit;
 
-    const where: Prisma.ServiceBookingWhereInput = {};
-
-    if (params.serviceSlug && params.serviceSlug !== 'all') {
-      where.serviceSlug = params.serviceSlug;
-    }
+    const where: Prisma.ServiceBookingWhereInput = this.buildScopeWhere(params);
 
     if (params.status && params.status !== 'ALL' && params.status !== 'all') {
       where.status = params.status as BookingStatus;
@@ -182,7 +205,12 @@ export class ServiceBookingRepository {
     });
   }
 
-  async getStats() {
+  async getStats(scope: ServiceBookingScope = {}) {
+    const scopeWhere = this.buildScopeWhere(scope);
+    const withScope = (extra: Prisma.ServiceBookingWhereInput = {}): Prisma.ServiceBookingWhereInput => ({
+      ...scopeWhere,
+      ...extra,
+    });
     const [
       totalBookings,
       newBookings,
@@ -193,13 +221,14 @@ export class ServiceBookingRepository {
       recentBookings,
       allBookings,
     ] = await Promise.all([
-      prisma.serviceBooking.count(),
-      prisma.serviceBooking.count({ where: { status: 'NEW' } }),
-      prisma.serviceBooking.count({ where: { status: 'CONTACTED' } }),
-      prisma.serviceBooking.count({ where: { status: 'IN_PROGRESS' } }),
-      prisma.serviceBooking.count({ where: { status: 'COMPLETED' } }),
-      prisma.serviceBooking.count({ where: { status: 'CANCELLED' } }),
+      prisma.serviceBooking.count({ where: scopeWhere }),
+      prisma.serviceBooking.count({ where: withScope({ status: 'NEW' }) }),
+      prisma.serviceBooking.count({ where: withScope({ status: 'CONTACTED' }) }),
+      prisma.serviceBooking.count({ where: withScope({ status: 'IN_PROGRESS' }) }),
+      prisma.serviceBooking.count({ where: withScope({ status: 'COMPLETED' }) }),
+      prisma.serviceBooking.count({ where: withScope({ status: 'CANCELLED' }) }),
       prisma.serviceBooking.findMany({
+        where: scopeWhere,
         take: 5,
         orderBy: { createdAt: 'desc' },
         include: {
@@ -214,6 +243,7 @@ export class ServiceBookingRepository {
         },
       }),
       prisma.serviceBooking.findMany({
+        where: scopeWhere,
         select: {
           serviceSlug: true,
           serviceName: true,

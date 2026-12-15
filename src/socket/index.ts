@@ -142,3 +142,13 @@ export const emitContactUpdated = (contact: any) => {
   if (!io) return;
   io.to(ADMIN_ROOM).emit('contact:updated', contact);
 };
+
+export const emitBulkEnquiryCreated = (enquiry: any) => {
+  if (!io) return;
+  io.to(ADMIN_ROOM).emit('bulk-enquiry:created', enquiry);
+};
+
+export const emitBulkEnquiryUpdated = (enquiry: any) => {
+  if (!io) return;
+  io.to(ADMIN_ROOM).emit('bulk-enquiry:updated', enquiry);
+};

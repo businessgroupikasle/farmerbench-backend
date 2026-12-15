@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { z } from 'zod';
 import { serviceBookingController } from '../controllers/serviceBooking.controller';
 import { requireAuth, requireAdmin, optionalAuth } from '../middlewares/auth.middleware';
 import { validateBody, validateQuery } from '../middlewares/validate.middleware';
@@ -10,6 +11,13 @@ import {
 } from '@formerbench/shared';
 
 const router = Router();
+
+// Lets each admin module (Service Bookings, Crop Doctor, Crop Calendar) query only its own records.
+const ServiceScopeSchema = z.object({
+  serviceSlug: z.string().trim().max(80).optional(),
+  excludeServiceSlugs: z.string().trim().max(400).optional(),
+});
+const AdminBookingQuerySchema = ServiceBookingQuerySchema.extend(ServiceScopeSchema.shape);
 
 // Public creation route (links user id if authenticated)
 router.post(
@@ -24,14 +32,14 @@ router.post(
 router.get('/mine', requireAuth, serviceBookingController.getMyBookings);
 
 // Admin summary metrics
-router.get('/stats', requireAuth, requireAdmin, serviceBookingController.getBookingStats);
+router.get('/stats', requireAuth, requireAdmin, validateQuery(ServiceScopeSchema), serviceBookingController.getBookingStats);
 
 // Admin list & filtering
 router.get(
   '/',
   requireAuth,
   requireAdmin,
-  validateQuery(ServiceBookingQuerySchema),
+  validateQuery(AdminBookingQuerySchema),
   serviceBookingController.getAllBookings
 );
 

@@ -181,6 +181,10 @@ export class UserRepository {
               createdAt: 'desc',
             },
           },
+          // Phone numbers the customer entered on forms, used when the profile has none (P2-148).
+          savedAddresses: { select: { phone: true }, orderBy: { createdAt: 'desc' }, take: 1 },
+          serviceBookings: { select: { phone: true }, orderBy: { createdAt: 'desc' }, take: 1 },
+          bulkEnquiries: { select: { phone: true }, orderBy: { createdAt: 'desc' }, take: 1 },
           _count: {
             select: {
               orders: true,
@@ -191,8 +195,30 @@ export class UserRepository {
       }),
     ]);
 
+    // Contact-form submissions are not linked to an account, so match them by email.
+    const emailsWithoutPhone = users.filter((u) => !u.phone).map((u) => u.email.toLowerCase());
+    const contactPhones = new Map<string, string>();
+    if (emailsWithoutPhone.length > 0) {
+      const contacts = await prisma.contact.findMany({
+        where: { email: { in: emailsWithoutPhone } },
+        select: { email: true, phone: true },
+        orderBy: { createdAt: 'desc' },
+      });
+      for (const c of contacts) {
+        const key = c.email.toLowerCase();
+        if (c.phone && !contactPhones.has(key)) contactPhones.set(key, c.phone);
+      }
+    }
+
     return {
       customers: users.map((u) => {
+        const knownPhone =
+          u.phone ||
+          u.savedAddresses[0]?.phone ||
+          u.serviceBookings[0]?.phone ||
+          u.bulkEnquiries[0]?.phone ||
+          contactPhones.get(u.email.toLowerCase()) ||
+          null;
         const totalSpentNum = u.orders.reduce((sum: number, o: any) => sum + (o.totalPrice || 0), 0);
         const lastOrderDate = u.orders[0]?.createdAt
           ? new Date(u.orders[0].createdAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
@@ -202,7 +228,7 @@ export class UserRepository {
           id: u.id,
           name: u.name,
           email: u.email,
-          phone: u.phone || 'N/A',
+          phone: knownPhone || 'N/A',
           location: u.location || 'Tamil Nadu',
           crops: u.crops || 'General Agriculture',
           status: u.status || 'Active',

@@ -9,6 +9,10 @@ import { orderEmailService } from './order-email.service';
 import { getEffectivePrice } from '../utils/pricing';
 import { prisma } from '../config/database';
 import { env } from '../config/env';
+import { syncCustomerPhone } from '../utils/customerPhone';
+
+/** Payment methods customers can choose at checkout. Cash on Delivery is not offered (P2-141). */
+const SUPPORTED_CHECKOUT_PAYMENT_METHODS: ReadonlyArray<CreateOrderInput['paymentMethod']> = ['RAZORPAY'];
 
 export class OrderService {
   /** Business-abuse guards: open COD orders per customer and per-customer coupon reuse. */
@@ -36,6 +40,9 @@ export class OrderService {
   }
 
   async createOrder(userId: string, input: CreateOrderInput) {
+    if (!SUPPORTED_CHECKOUT_PAYMENT_METHODS.includes(input.paymentMethod)) {
+      throw new AppError('This payment method is not supported. Please pay online using Razorpay.', 400);
+    }
     await this.enforceOrderLimits(userId, input);
 
     let orderItemsToCreate: {
@@ -209,6 +216,8 @@ export class OrderService {
       discountPrice,
       couponCode: couponResult?.coupon.code,
     });
+
+    await syncCustomerPhone(userId, input.shippingAddress?.phone);
 
     // Online-payment carts are cleared only after payment verification.
     if (input.paymentMethod !== 'RAZORPAY') {

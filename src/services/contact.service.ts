@@ -1,12 +1,14 @@
 import { contactRepository } from '../repositories/contact.repository';
 import { emitContactCreated, emitContactUpdated } from '../socket';
 import { AppError } from '../utils/response';
+import { syncCustomerPhone } from '../utils/customerPhone';
 
 interface CreateContactInput { name: string; email: string; phone: string; subject: string; message: string; }
 
 export class ContactService {
-  async submitContact(data: CreateContactInput) {
+  async submitContact(data: CreateContactInput, userId?: string) {
     const contact = await contactRepository.create(data);
+    await syncCustomerPhone(userId, data.phone);
     emitContactCreated(contact);
     return contact;
   }

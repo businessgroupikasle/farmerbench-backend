@@ -19,6 +19,7 @@ import blogRoutes from './blog.routes';
 import contactRoutes from './contact.routes';
 import expertRoutes from './expert.routes';
 import storeSettingsRoutes from './storeSettings.routes';
+import bulkEnquiryRoutes from './bulkEnquiry.routes';
 
 const router = Router();
 
@@ -42,5 +43,6 @@ router.use('/blogs', blogRoutes);
 router.use('/contacts', contactRoutes);
 router.use('/experts', expertRoutes);
 router.use('/store-settings', storeSettingsRoutes);
+router.use('/bulk-enquiries', bulkEnquiryRoutes);
 
 export default router;

@@ -1,8 +1,9 @@
 import crypto from 'crypto';
-import { serviceBookingRepository } from '../repositories/serviceBooking.repository';
+import { serviceBookingRepository, ServiceBookingScope } from '../repositories/serviceBooking.repository';
 import { CreateServiceBookingInput, UpdateServiceBookingStatusInput, ServiceBookingQueryInput } from '@formerbench/shared';
 import { AppError } from '../utils/response';
 import { emitBookingCreated, emitBookingUpdated } from '../socket';
+import { syncCustomerPhone } from '../utils/customerPhone';
 
 export class ServiceBookingService {
   private generateReferenceId(): string {
@@ -39,6 +40,8 @@ export class ServiceBookingService {
       userId: userId || null,
     });
 
+    await syncCustomerPhone(userId, input.phone);
+
     // Realtime notification for Admin Dashboard
     emitBookingCreated(booking);
 
@@ -48,7 +51,7 @@ export class ServiceBookingService {
   async getMyBookings(userId: string) {
     return serviceBookingRepository.findByUserId(userId);
   }
-  async getAllBookings(query: ServiceBookingQueryInput) {
+  async getAllBookings(query: ServiceBookingQueryInput & ServiceBookingScope) {
     return serviceBookingRepository.findAll(query);
   }
 
@@ -88,8 +91,8 @@ export class ServiceBookingService {
     return serviceBookingRepository.delete(id);
   }
 
-  async getBookingStats() {
-    return serviceBookingRepository.getStats();
+  async getBookingStats(scope: ServiceBookingScope = {}) {
+    return serviceBookingRepository.getStats(scope);
   }
 }
 

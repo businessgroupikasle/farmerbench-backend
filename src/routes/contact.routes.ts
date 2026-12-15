@@ -1,7 +1,7 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
 import { contactController } from '../controllers/contact.controller';
-import { requireAuth, requireAdmin } from '../middlewares/auth.middleware';
+import { requireAuth, requireAdmin, optionalAuth } from '../middlewares/auth.middleware';
 import { contactRateLimiter } from '../middlewares/rateLimit.middleware';
 import { validateBody } from '../middlewares/validate.middleware';
 
@@ -19,7 +19,7 @@ const payloadLimit = (req: Request, res: Response, next: NextFunction) => {
   return next();
 };
 
-router.post('/', payloadLimit, contactRateLimiter, validateBody(createContactSchema), contactController.submitContact);
+router.post('/', payloadLimit, contactRateLimiter, optionalAuth, validateBody(createContactSchema), contactController.submitContact);
 router.get('/dashboard/stats', requireAuth, requireAdmin, contactController.getDashboardStats);
 router.get('/', requireAuth, requireAdmin, contactController.getAllContacts);
 router.get('/:id', requireAuth, requireAdmin, contactController.getContactById);

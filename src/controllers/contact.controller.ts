@@ -11,13 +11,16 @@ export class ContactController {
         return sendError(res, 'All fields are required', 400);
       }
 
-      const contact = await contactService.submitContact({
-        name,
-        email,
-        phone,
-        subject,
-        message,
-      });
+      const contact = await contactService.submitContact(
+        {
+          name,
+          email,
+          phone,
+          subject,
+          message,
+        },
+        req.user?.userId
+      );
 
       return sendSuccess(res, contact, 'Message submitted successfully', 201);
     } catch (error) {

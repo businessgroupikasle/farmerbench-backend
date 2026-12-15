@@ -24,6 +24,13 @@ export interface AIServiceResponse {
   providerUsed: string;
 }
 
+/**
+ * Upper bound for one AI provider call (P2-139). A slow or unreachable provider must
+ * fall back to the rule-based reply well before the website's request timeout,
+ * instead of leaving the chatbot waiting until the browser gives up.
+ */
+const AI_PROVIDER_TIMEOUT_MS = 12_000;
+
 // Daily budget for paid AI provider calls (per process, resets at UTC midnight).
 let aiBudgetDay = '';
 let aiBudgetUsed = 0;
@@ -206,6 +213,7 @@ RESPONSE STYLE:
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(AI_PROVIDER_TIMEOUT_MS),
     });
 
     if (!response.ok) {
@@ -251,6 +259,7 @@ RESPONSE STYLE:
         'Content-Type': 'application/json',
         Authorization: `Bearer ${this.apiKey}`,
       },
+      signal: AbortSignal.timeout(AI_PROVIDER_TIMEOUT_MS),
       body: JSON.stringify({
         model: this.model || (isGroq ? 'llama-3.1-8b-instant' : 'gpt-4o-mini'),
         messages,

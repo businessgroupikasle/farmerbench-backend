@@ -30,9 +30,9 @@ export class ServiceBookingController {
     }
   }
 
-  async getBookingStats(_req: Request, res: Response, next: NextFunction) {
+  async getBookingStats(req: Request, res: Response, next: NextFunction) {
     try {
-      const stats = await serviceBookingService.getBookingStats();
+      const stats = await serviceBookingService.getBookingStats(req.query as any);
       return sendSuccess(res, stats);
     } catch (error) {
       next(error);

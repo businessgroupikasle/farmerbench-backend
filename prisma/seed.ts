@@ -64,7 +64,8 @@ async function main() {
       location: 'Chennai Headquarters',
       crops: 'Enterprise Admin',
       status: 'Active',
-      avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80',
+      // No stock photo: the admin panel shows the admin's initials until a real photo is uploaded (P2-149).
+      avatarUrl: null,
     },
   });
 

@@ -22,6 +22,13 @@ export const getClientIp = (req: Request): string =>
 
 const ipKey = (req: Request) => getClientIp(req);
 
+/** Human-friendly wait time, e.g. "45 seconds", "1 minute", "10 minutes". */
+export const formatRetryWait = (seconds: number): string => {
+  if (seconds < 60) return `${seconds} second${seconds === 1 ? '' : 's'}`;
+  const minutes = Math.ceil(seconds / 60);
+  return `${minutes} minute${minutes === 1 ? '' : 's'}`;
+};
+
 const ipAndEmailKey = (req: Request) => {
   const email = req.body?.email ? String(req.body.email).toLowerCase().trim() : '';
   return `${getClientIp(req)}:${email}`;
@@ -71,7 +78,8 @@ export const createRateLimiter = (options: RateLimitOptions) => {
       return res.status(429).json({
         success: false,
         code: 'RATE_LIMIT_EXCEEDED',
-        message: `${message} Please wait ${retryAfterSeconds}s before trying again.`,
+        retryAfterSeconds,
+        message: `${message} Please try again in ${formatRetryWait(retryAfterSeconds)}.`,
       });
     }
 
@@ -122,10 +130,30 @@ export const otpVerifyRateLimiter = createRateLimiter({
   message: 'Too many verification attempts.',
 });
 
-export const contactRateLimiter = createRateLimiter({
+/**
+ * Contact form (P2-147): limits are per sender (IP + email) so people sharing an
+ * office/mobile network IP are not blocked by each other, with a looser per-IP
+ * ceiling as the anti-spam backstop. Bulk enquiries have their own limiter.
+ */
+const contactSenderRateLimiter = createRateLimiter({
   windowMs: 10 * 60 * 1000,
   max: 5,
-  message: 'Too many contact requests.',
+  message: 'You have sent several messages in a short time.',
+});
+
+const contactIpRateLimiter = createRateLimiter({
+  windowMs: 10 * 60 * 1000,
+  max: 30,
+  message: 'Too many contact requests from this network.',
+  keyGenerator: ipKey,
+});
+
+export const contactRateLimiter = [contactIpRateLimiter, contactSenderRateLimiter];
+
+export const bulkEnquiryRateLimiter = createRateLimiter({
+  windowMs: 10 * 60 * 1000,
+  max: 10,
+  message: 'Too many bulk enquiries submitted.',
   keyGenerator: ipKey,
 });
 

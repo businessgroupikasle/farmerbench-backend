@@ -40,6 +40,11 @@ export class EmailService {
             user: env.GOOGLE_SMTP_EMAIL,
             pass: env.GOOGLE_SMTP_APP_PASSWORD,
           },
+          // Fail fast when the mail server is slow/unreachable, so requests that await an
+          // email (e.g. password reset OTP) return an error instead of hanging (P2-139).
+          connectionTimeout: 10_000,
+          greetingTimeout: 10_000,
+          socketTimeout: 20_000,
         });
         this.isConfigured = true;
         console.log(`📧 Nodemailer SMTP initialized for ${env.GOOGLE_SMTP_HOST}:${env.GOOGLE_SMTP_PORT} (${env.GOOGLE_SMTP_EMAIL})`);

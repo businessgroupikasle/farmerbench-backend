@@ -1,13 +1,64 @@
+import { Coupon } from '@prisma/client';
 import { prisma } from '../config/database';
 import { AppError } from '../utils/response';
 
+export type CouponStatus = 'ACTIVE' | 'INACTIVE' | 'EXPIRED' | 'LIMIT_REACHED';
+
+export interface CouponInput {
+  code?: string;
+  discountType?: 'PERCENTAGE' | 'FIXED';
+  discountValue?: number;
+  minimumSpend?: number;
+  usageLimit?: number | null;
+  validUntil?: string | null;
+  active?: boolean;
+  showOnHomepage?: boolean;
+}
+
+/**
+ * Admins pick an expiry *date*; the coupon stays valid until the end of that day in
+ * India (IST). A full ISO timestamp is used as-is.
+ */
+export const parseCouponExpiry = (value?: string | null): Date | null => {
+  if (value === undefined || value === null || String(value).trim() === '') return null;
+  const raw = String(value).trim();
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(raw) ? new Date(`${raw}T23:59:59.999+05:30`) : new Date(raw);
+  if (Number.isNaN(date.getTime())) throw new AppError('Invalid expiry date', 400);
+  return date;
+};
+
+export const getCouponStatus = (coupon: Pick<Coupon, 'active' | 'validUntil' | 'usageLimit' | 'usageCount'>, now = new Date()): CouponStatus => {
+  if (coupon.validUntil && coupon.validUntil.getTime() < now.getTime()) return 'EXPIRED';
+  if (!coupon.active) return 'INACTIVE';
+  if (coupon.usageLimit !== null && coupon.usageLimit !== undefined && coupon.usageCount >= coupon.usageLimit) return 'LIMIT_REACHED';
+  return 'ACTIVE';
+};
+
+const withStatus = <T extends Coupon>(coupon: T) => {
+  const status = getCouponStatus(coupon);
+  return { ...coupon, status, isExpired: status === 'EXPIRED' };
+};
+
+const assertDiscount = (discountType: 'PERCENTAGE' | 'FIXED', discountValue: number) => {
+  if (!(discountValue > 0) || (discountType === 'PERCENTAGE' && discountValue > 100)) {
+    throw new AppError('Enter a valid discount value', 400);
+  }
+};
+
+const assertExpiryNotPast = (expiry: Date | null) => {
+  if (expiry && expiry.getTime() < Date.now()) {
+    throw new AppError('Expiry date cannot be in the past. Choose today or a future date.', 400);
+  }
+};
+
 export class CouponService {
   async list() {
-    return prisma.coupon.findMany({ orderBy: { createdAt: 'desc' } });
+    const coupons = await prisma.coupon.findMany({ orderBy: { createdAt: 'desc' } });
+    return coupons.map(withStatus);
   }
 
   async getHomepageOffer() {
-    return (prisma.coupon as any).findFirst({
+    const offer = await prisma.coupon.findFirst({
       where: {
         active: true,
         showOnHomepage: true,
@@ -15,41 +66,88 @@ export class CouponService {
       },
       orderBy: { updatedAt: 'desc' },
     });
+    // Never advertise a coupon that cannot be applied at checkout.
+    return offer && getCouponStatus(offer) === 'ACTIVE' ? offer : null;
   }
 
-  async create(data: { code: string; discountType: 'PERCENTAGE' | 'FIXED'; discountValue: number; minimumSpend?: number; usageLimit?: number; validUntil?: string; showOnHomepage?: boolean }) {
+  private async assertCodeAvailable(code: string, exceptId?: string) {
+    const existing = await prisma.coupon.findUnique({ where: { code }, select: { id: true } });
+    if (existing && existing.id !== exceptId) throw new AppError(`Coupon code ${code} already exists`, 409);
+  }
+
+  async create(data: CouponInput & { code: string; discountType: 'PERCENTAGE' | 'FIXED'; discountValue: number }) {
     const code = data.code.trim().toUpperCase();
-    if (data.discountValue <= 0 || (data.discountType === 'PERCENTAGE' && data.discountValue > 100)) {
-      throw new AppError('Enter a valid discount value', 400);
-    }
+    assertDiscount(data.discountType, data.discountValue);
+    const validUntil = parseCouponExpiry(data.validUntil);
+    assertExpiryNotPast(validUntil);
+    await this.assertCodeAvailable(code);
+
     if (data.showOnHomepage) {
-      await (prisma.coupon as any).updateMany({ data: { showOnHomepage: false } });
+      await prisma.coupon.updateMany({ data: { showOnHomepage: false } });
     }
-    return (prisma.coupon as any).create({
+    const coupon = await prisma.coupon.create({
       data: {
         code,
         discountType: data.discountType,
         discountValue: data.discountValue,
         minimumSpend: Math.max(0, data.minimumSpend || 0),
         usageLimit: data.usageLimit && data.usageLimit > 0 ? data.usageLimit : null,
-        validUntil: data.validUntil ? new Date(data.validUntil) : null,
+        validUntil,
         showOnHomepage: Boolean(data.showOnHomepage),
       },
     });
+    return withStatus(coupon);
   }
 
-  async update(id: string, data: { active?: boolean; showOnHomepage?: boolean }) {
-    const couponModel = prisma.coupon as any;
-    if (data.showOnHomepage) {
-      await couponModel.updateMany({ where: { id: { not: id } }, data: { showOnHomepage: false } });
+  /** Edits any coupon field (P2-143). Fields left out of `data` are unchanged. */
+  async update(id: string, data: CouponInput) {
+    const current = await prisma.coupon.findUnique({ where: { id } });
+    if (!current) throw new AppError('Coupon not found', 404);
+
+    const code = data.code !== undefined ? data.code.trim().toUpperCase() : current.code;
+    if (code !== current.code) await this.assertCodeAvailable(code, id);
+
+    const discountType = data.discountType ?? current.discountType;
+    const discountValue = data.discountValue ?? current.discountValue;
+    assertDiscount(discountType, discountValue);
+
+    let validUntil = current.validUntil;
+    if (data.validUntil !== undefined) {
+      validUntil = parseCouponExpiry(data.validUntil);
+      assertExpiryNotPast(validUntil);
     }
-    return couponModel.update({
+
+    let usageLimit = current.usageLimit;
+    if (data.usageLimit !== undefined) {
+      usageLimit = data.usageLimit && data.usageLimit > 0 ? data.usageLimit : null;
+      if (usageLimit !== null && usageLimit < current.usageCount) {
+        throw new AppError(`Redemption limit cannot be lower than the ${current.usageCount} redemptions already made`, 400);
+      }
+    }
+
+    const active = data.active ?? current.active;
+    const showOnHomepage = data.showOnHomepage ?? current.showOnHomepage;
+    if (data.showOnHomepage && getCouponStatus({ active, validUntil, usageLimit, usageCount: current.usageCount }) !== 'ACTIVE') {
+      throw new AppError('Only an active, unexpired coupon can be shown on the homepage', 400);
+    }
+    if (data.showOnHomepage) {
+      await prisma.coupon.updateMany({ where: { id: { not: id } }, data: { showOnHomepage: false } });
+    }
+
+    const updated = await prisma.coupon.update({
       where: { id },
       data: {
-        ...(typeof data.active === 'boolean' ? { active: data.active } : {}),
-        ...(typeof data.showOnHomepage === 'boolean' ? { showOnHomepage: data.showOnHomepage } : {}),
+        code,
+        discountType,
+        discountValue,
+        ...(data.minimumSpend !== undefined ? { minimumSpend: Math.max(0, data.minimumSpend || 0) } : {}),
+        usageLimit,
+        validUntil,
+        active,
+        showOnHomepage,
       },
     });
+    return withStatus(updated);
   }
 
   async remove(id: string) {

@@ -56,10 +56,32 @@ export const CreateCouponSchema = z
     path: ['discountValue'],
   });
 
-export const UpdateCouponSchema = z.object({
-  active: z.boolean().optional(),
-  showOnHomepage: z.boolean().optional(),
-});
+/** Every field is optional so the same endpoint serves quick toggles and the full Edit form (P2-143). */
+export const UpdateCouponSchema = z
+  .object({
+    code: z.string().trim().min(2, 'Coupon code must be at least 2 characters').max(40, 'Coupon code is too long').optional(),
+    discountType: z.enum(['PERCENTAGE', 'FIXED']).optional(),
+    discountValue: optionalNumber(z.number().positive('Enter a valid discount value')),
+    minimumSpend: optionalNumber(z.number().min(0)),
+    // null clears the limit / expiry; omitted leaves it unchanged
+    usageLimit: z.union([z.null(), z.preprocess(emptyToUndefined, z.coerce.number().int().min(0).optional())]),
+    validUntil: z.union([
+      z.null(),
+      z.preprocess(
+        emptyToUndefined,
+        z
+          .string()
+          .refine((value) => !Number.isNaN(new Date(value).getTime()), 'Invalid expiry date')
+          .optional()
+      ),
+    ]),
+    active: z.boolean().optional(),
+    showOnHomepage: z.boolean().optional(),
+  })
+  .refine((data) => data.discountType !== 'PERCENTAGE' || data.discountValue === undefined || data.discountValue <= 100, {
+    message: 'Percentage discount cannot exceed 100',
+    path: ['discountValue'],
+  });
 
 export const StoreSettingsSchema = z.object({
   standardShippingFee: z.coerce.number().min(0).max(1_000_000),
