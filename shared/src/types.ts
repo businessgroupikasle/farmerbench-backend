@@ -141,6 +141,7 @@ export interface Review {
     avatarUrl?: string | null;
   };
   productId: string;
+  verifiedPurchase?: boolean;
   createdAt: string | Date;
   updatedAt: string | Date;
 }
@@ -196,6 +197,7 @@ export interface Payment {
   orderId: string;
   amount: number;
   method: PaymentMethod;
+  methodDetail?: string | null;
   status: PaymentStatus;
   transactionId?: string | null;
   createdAt: string | Date;

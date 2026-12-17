@@ -11,7 +11,22 @@ export class ServiceBookingService {
     return `FB-SB-${randomDigits}`;
   }
 
-  async createBooking(input: CreateServiceBookingInput, userId?: string) {
+  async createBooking(input: CreateServiceBookingInput, userId: string) {
+    const duplicateSince = new Date(Date.now() - 15_000);
+    const duplicate = await serviceBookingRepository.findRecentDuplicate({
+      userId,
+      serviceSlug: input.serviceSlug,
+      phone: input.phone,
+      location: input.location,
+      since: duplicateSince,
+    });
+    if (duplicate) {
+      throw new AppError(
+        `A similar service booking (${duplicate.bookingReference}) was just submitted. Please wait a moment before submitting again.`,
+        409
+      );
+    }
+
     let bookingReference = this.generateReferenceId();
 
     // Ensure uniqueness of reference
@@ -37,7 +52,7 @@ export class ServiceBookingService {
       cropType: input.cropType || null,
       preferredDate: isNaN(preferredDate?.getTime() || NaN) ? null : preferredDate,
       message: input.message || null,
-      userId: userId || null,
+      userId,
     });
 
     await syncCustomerPhone(userId, input.phone);
@@ -50,6 +65,36 @@ export class ServiceBookingService {
 
   async getMyBookings(userId: string) {
     return serviceBookingRepository.findByUserId(userId);
+  }
+
+  async trackByReference(reference: string, userId: string, userRole?: string) {
+    const normalized = String(reference || '').trim().toUpperCase();
+    if (!normalized) {
+      throw new AppError('Please enter a valid service reference number.', 400);
+    }
+
+    const booking = await serviceBookingRepository.findByReference(normalized);
+    if (!booking) {
+      throw new AppError(`No service request found for reference "${normalized}".`, 404);
+    }
+
+    if (userRole !== 'ADMIN' && booking.userId !== userId) {
+      throw new AppError('You do not have permission to view this service request.', 403);
+    }
+
+    // Strip any internal-only notes if prefixed with [INTERNAL: ...]
+    const sanitizedNotes = booking.adminNotes
+      ? booking.adminNotes
+          .split('\n')
+          .filter((line) => !/^\s*\[INTERNAL:/i.test(line))
+          .join('\n')
+          .trim() || null
+      : null;
+
+    return {
+      ...booking,
+      adminNotes: sanitizedNotes,
+    };
   }
   async getAllBookings(query: ServiceBookingQueryInput & ServiceBookingScope) {
     return serviceBookingRepository.findAll(query);

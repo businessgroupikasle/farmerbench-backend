@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { serviceBookingController } from '../controllers/serviceBooking.controller';
-import { requireAuth, requireAdmin, optionalAuth } from '../middlewares/auth.middleware';
+import { requireAuth, requireAdmin } from '../middlewares/auth.middleware';
 import { validateBody, validateQuery } from '../middlewares/validate.middleware';
 import { serviceBookingRateLimiter } from '../middlewares/rateLimit.middleware';
 import {
@@ -19,17 +19,20 @@ const ServiceScopeSchema = z.object({
 });
 const AdminBookingQuerySchema = ServiceBookingQuerySchema.extend(ServiceScopeSchema.shape);
 
-// Public creation route (links user id if authenticated)
+// Authenticated creation route (requires valid customer/admin session)
 router.post(
   '/',
   serviceBookingRateLimiter,
-  optionalAuth,
+  requireAuth,
   validateBody(CreateServiceBookingSchema),
   serviceBookingController.createBooking
 );
 
 // Signed-in user booking history
 router.get('/mine', requireAuth, serviceBookingController.getMyBookings);
+
+// Signed-in user: track a specific booking by reference number (with ownership check)
+router.get('/track/:reference', requireAuth, serviceBookingController.trackByReference);
 
 // Admin summary metrics
 router.get('/stats', requireAuth, requireAdmin, validateQuery(ServiceScopeSchema), serviceBookingController.getBookingStats);

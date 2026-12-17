@@ -10,6 +10,7 @@ type VerifiedPayment = {
   razorpayOrderId: string;
   razorpayPaymentId: string;
   razorpaySignature: string;
+  methodDetail?: string;
 };
 
 const safeHmacMatch = (payload: Buffer | string, signature: string, secret: string) => {
@@ -80,7 +81,25 @@ export class PaymentService {
       await this.markFailed(order.id);
       throw new AppError('Payment signature verification failed. The transaction could not be authenticated.', 400);
     }
-    return this.finalizePayment(data);
+
+    let methodDetail = data.methodDetail;
+    if (!methodDetail && this.razorpay) {
+      try {
+        const paymentDetails = await this.razorpay.payments.fetch(data.razorpayPaymentId);
+        if (typeof paymentDetails?.method === 'string' && paymentDetails.method) {
+          methodDetail = paymentDetails.method.toLowerCase();
+        }
+      } catch {
+        // Non-blocking: fall back to generic RAZORPAY method if fetch fails in test/offline environments.
+      }
+    }
+
+    return this.finalizePayment({
+      orderId: data.orderId,
+      razorpayOrderId: data.razorpayOrderId,
+      razorpayPaymentId: data.razorpayPaymentId,
+      methodDetail,
+    });
   }
 
   async handleWebhook(rawBody: Buffer, signature: string) {
@@ -96,7 +115,13 @@ export class PaymentService {
     if (!payment) return { processed: false };
 
     if (event.event === 'payment.captured') {
-      await this.finalizePayment({ orderId: payment.orderId, razorpayOrderId: entity.order_id, razorpayPaymentId: entity.id });
+      const methodDetail = typeof entity.method === 'string' ? entity.method.toLowerCase() : undefined;
+      await this.finalizePayment({
+        orderId: payment.orderId,
+        razorpayOrderId: entity.order_id,
+        razorpayPaymentId: entity.id,
+        methodDetail,
+      });
       return { processed: true };
     }
     if (event.event === 'payment.failed') {
@@ -162,7 +187,13 @@ export class PaymentService {
 
       const paidPayment = await tx.payment.update({
         where: { orderId: order.id },
-        data: { status: 'PAID', transactionId: data.razorpayPaymentId, razorpayOrderId: data.razorpayOrderId, razorpayPaymentId: data.razorpayPaymentId },
+        data: {
+          status: 'PAID',
+          methodDetail: data.methodDetail || undefined,
+          transactionId: data.razorpayPaymentId,
+          razorpayOrderId: data.razorpayOrderId,
+          razorpayPaymentId: data.razorpayPaymentId,
+        },
       });
       if (order.couponCode && !order.couponRedeemed) {
         await tx.coupon.update({ where: { code: order.couponCode }, data: { usageCount: { increment: 1 } } });

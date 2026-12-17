@@ -1,11 +1,14 @@
 import { Request, Response, NextFunction } from 'express';
 import { serviceBookingService } from '../services/serviceBooking.service';
-import { sendSuccess } from '../utils/response';
+import { sendError, sendSuccess } from '../utils/response';
 
 export class ServiceBookingController {
   async createBooking(req: Request, res: Response, next: NextFunction) {
     try {
       const userId = req.user?.userId;
+      if (!userId) {
+        return sendError(res, 'Authentication required. Please log in to book this service.', 401);
+      }
       const booking = await serviceBookingService.createBooking(req.body, userId);
       return sendSuccess(res, booking, 'Service request submitted successfully', 201);
     } catch (error) {
@@ -17,6 +20,19 @@ export class ServiceBookingController {
     try {
       const bookings = await serviceBookingService.getMyBookings(req.user!.userId);
       return sendSuccess(res, bookings);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async trackByReference(req: Request, res: Response, next: NextFunction) {
+    try {
+      const booking = await serviceBookingService.trackByReference(
+        req.params.reference,
+        req.user!.userId,
+        req.user!.role
+      );
+      return sendSuccess(res, booking);
     } catch (error) {
       next(error);
     }

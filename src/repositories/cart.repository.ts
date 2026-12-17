@@ -128,26 +128,28 @@ export class CartRepository {
   async syncCart(userId: string, guestItems: { productId: string; quantity: number; selectedAttributes?: any }[]) {
     const cart = await this.getOrCreateCart(userId);
 
-    for (const item of guestItems) {
-      const existing = cart.items.find((i) => i.productId === item.productId);
-      if (existing) {
-        await prisma.cartItem.update({
-          where: { id: existing.id },
-          data: {
-            quantity: existing.quantity + item.quantity,
-          },
-        });
-      } else {
-        await prisma.cartItem.create({
-          data: {
-            cartId: cart.id,
-            productId: item.productId,
-            quantity: item.quantity,
-            selectedAttributes: item.selectedAttributes || undefined,
-          },
-        });
-      }
-    }
+    await Promise.all(
+      guestItems.map(async (item) => {
+        const existing = cart.items.find((i) => i.productId === item.productId);
+        if (existing) {
+          await prisma.cartItem.update({
+            where: { id: existing.id },
+            data: {
+              quantity: existing.quantity + item.quantity,
+            },
+          });
+        } else {
+          await prisma.cartItem.create({
+            data: {
+              cartId: cart.id,
+              productId: item.productId,
+              quantity: item.quantity,
+              selectedAttributes: item.selectedAttributes || undefined,
+            },
+          });
+        }
+      })
+    );
 
     return this.findByUserId(userId);
   }

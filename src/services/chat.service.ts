@@ -22,11 +22,12 @@ export class ChatService {
     const history = input.history || [];
 
     // 1. Detect Intent, Keywords, and Price Constraints
-    const { keywords, maxPrice, isProductQuery } = this.analyzeQuery(rawMessage, history);
+    const { keywords, maxPrice, isProductQuery, isSupportOrAccountQuery } = this.analyzeQuery(rawMessage, history);
 
     // 2. Fetch Verified Products from PostgreSQL Source of Truth
+    // Never recommend products for account/support/website-help queries.
     let matchedProducts: any[] = [];
-    if (isProductQuery || keywords.length > 0) {
+    if (!isSupportOrAccountQuery && (isProductQuery || maxPrice !== undefined)) {
       matchedProducts = await this.searchProductsInDb(keywords, maxPrice);
     }
 
@@ -142,18 +143,30 @@ export class ChatService {
       }
     }
 
+    // Detect account, order-tracking, or website-support queries so we do not attach irrelevant products
+    const supportIntentTriggers = [
+      'account', 'login', 'log in', 'signin', 'sign in', 'signup', 'sign up', 'register',
+      'password', 'forgot', 'reset', 'otp', 'profile', 'address', 'support', 'contact',
+      'helpline', 'customer care', 'refund', 'return', 'cancel', 'invoice', 'track',
+      'shipping', 'privacy', 'terms', 'how to order', 'epdi order',
+    ];
+    const hasSupportIntent = supportIntentTriggers.some((trigger) => text.includes(trigger));
+
     // Determine if query is asking for products
     const productIntentTriggers = [
-      'product', 'buy', 'price', 'fertilizer', 'uram', 'mAmardhu', 'seed', 'vidhai',
+      'product', 'buy', 'price', 'fertilizer', 'uram', 'mamardhu', 'seed', 'vidhai',
       'cost', 'recommend', 'suggest', 'available', 'iruka', 'venum', 'kaatu', 'rate',
-      'spray', 'booster', 'neem', 'humic', 'paddy', 'tomato', 'cotton'
+      'spray', 'booster', 'neem', 'humic', 'paddy', 'tomato', 'cotton', 'fungicide',
+      'pesticide', 'seaweed', 'panchagavya', 'bio',
     ];
     const isProductQuery = productIntentTriggers.some((trigger) => combinedContext.includes(trigger));
+    const isSupportOrAccountQuery = hasSupportIntent && !productIntentTriggers.some((t) => text.includes(t));
 
     return {
       keywords,
       maxPrice,
       isProductQuery,
+      isSupportOrAccountQuery,
     };
   }
 

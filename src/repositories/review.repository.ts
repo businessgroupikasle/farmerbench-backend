@@ -1,9 +1,39 @@
 ﻿import { prisma } from '../config/database';
 import { CreateReviewInput } from '@formerbench/shared';
+import { Prisma } from '@prisma/client';
+import { AppError } from '../utils/response';
 
 export class ReviewRepository {
+  async getVerifiedBuyerUserIds(productId: string, userIds: string[]): Promise<Set<string>> {
+    const uniqueUserIds = Array.from(new Set(userIds.filter(Boolean)));
+    if (uniqueUserIds.length === 0) {
+      return new Set<string>();
+    }
+
+    const verifiedOrders = await prisma.orderItem.findMany({
+      where: {
+        productId,
+        order: {
+          userId: { in: uniqueUserIds },
+          orderStatus: { not: 'CANCELLED' },
+          OR: [
+            { paymentStatus: 'PAID' },
+            { orderStatus: 'DELIVERED' },
+          ],
+        },
+      },
+      select: {
+        order: {
+          select: { userId: true },
+        },
+      },
+    });
+
+    return new Set(verifiedOrders.map((item) => item.order.userId));
+  }
+
   async findByProductId(productId: string) {
-    return prisma.review.findMany({
+    const reviews = await prisma.review.findMany({
       where: { productId },
       include: {
         user: {
@@ -12,6 +42,16 @@ export class ReviewRepository {
       },
       orderBy: { createdAt: 'desc' },
     });
+
+    const verifiedUserIds = await this.getVerifiedBuyerUserIds(
+      productId,
+      reviews.map((r) => r.userId)
+    );
+
+    return reviews.map((review) => ({
+      ...review,
+      verifiedPurchase: verifiedUserIds.has(review.userId),
+    }));
   }
 
   async findByUserAndProduct(userId: string, productId: string) {
@@ -59,43 +99,56 @@ export class ReviewRepository {
   }
 
   async create(userId: string, data: CreateReviewInput) {
-    return prisma.$transaction(async (tx) => {
-      const review = await tx.review.create({
-        data: {
-          userId,
-          productId: data.productId,
-          rating: data.rating,
-          comment: data.comment,
-        },
-        include: {
-          user: {
-            select: { id: true, name: true, avatarUrl: true },
+    try {
+      const review = await prisma.$transaction(async (tx) => {
+        const created = await tx.review.create({
+          data: {
+            userId,
+            productId: data.productId,
+            rating: data.rating,
+            comment: data.comment,
           },
-        },
+          include: {
+            user: {
+              select: { id: true, name: true, avatarUrl: true },
+            },
+          },
+        });
+
+        // Recalculate average rating & review count
+        const aggregations = await tx.review.aggregate({
+          where: { productId: data.productId },
+          _avg: { rating: true },
+          _count: { rating: true },
+        });
+
+        await tx.product.update({
+          where: { id: data.productId },
+          data: {
+            rating: aggregations._avg.rating ? Number(aggregations._avg.rating.toFixed(1)) : 0,
+            numReviews: aggregations._count.rating || 0,
+          },
+        });
+
+        return created;
       });
 
-      // Recalculate average rating & review count
-      const aggregations = await tx.review.aggregate({
-        where: { productId: data.productId },
-        _avg: { rating: true },
-        _count: { rating: true },
-      });
-
-      await tx.product.update({
-        where: { id: data.productId },
-        data: {
-          rating: aggregations._avg.rating ? Number(aggregations._avg.rating.toFixed(1)) : 0,
-          numReviews: aggregations._count.rating || 0,
-        },
-      });
-
-      return review;
-    });
+      const verifiedUserIds = await this.getVerifiedBuyerUserIds(data.productId, [userId]);
+      return {
+        ...review,
+        verifiedPurchase: verifiedUserIds.has(userId),
+      };
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        throw new AppError('You have already submitted a review for this product', 409);
+      }
+      throw error;
+    }
   }
 
   async update(id: string, data: { rating?: number; comment?: string }) {
-    return prisma.$transaction(async (tx) => {
-      const updated = await tx.review.update({
+    const updated = await prisma.$transaction(async (tx) => {
+      const review = await tx.review.update({
         where: { id },
         data: {
           rating: data.rating,
@@ -110,21 +163,27 @@ export class ReviewRepository {
 
       // Recalculate average rating & review count
       const aggregations = await tx.review.aggregate({
-        where: { productId: updated.productId },
+        where: { productId: review.productId },
         _avg: { rating: true },
         _count: { rating: true },
       });
 
       await tx.product.update({
-        where: { id: updated.productId },
+        where: { id: review.productId },
         data: {
           rating: aggregations._avg.rating ? Number(aggregations._avg.rating.toFixed(1)) : 0,
           numReviews: aggregations._count.rating || 0,
         },
       });
 
-      return updated;
+      return review;
     });
+
+    const verifiedUserIds = await this.getVerifiedBuyerUserIds(updated.productId, [updated.userId]);
+    return {
+      ...updated,
+      verifiedPurchase: verifiedUserIds.has(updated.userId),
+    };
   }
 
   async delete(id: string) {

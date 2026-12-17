@@ -1,6 +1,7 @@
 import { prisma } from '../config/database';
 import { CreateProductInput, UpdateProductInput, ProductQueryInput } from '@formerbench/shared';
 import { Prisma } from '@prisma/client';
+import { reviewRepository } from './review.repository';
 
 export class ProductRepository {
   async findAll(params: ProductQueryInput) {
@@ -52,9 +53,30 @@ export class ProductRepository {
     if (subcategoryId) where.subcategoryId = subcategoryId;
 
     if (minPrice !== undefined || maxPrice !== undefined) {
-      where.price = {};
-      if (minPrice !== undefined) where.price.gte = minPrice;
-      if (maxPrice !== undefined) where.price.lte = maxPrice;
+      const priceRange: Prisma.FloatFilter = {};
+      if (minPrice !== undefined) priceRange.gte = minPrice;
+      if (maxPrice !== undefined) priceRange.lte = maxPrice;
+
+      const existingAnd = Array.isArray(where.AND)
+        ? where.AND
+        : where.AND
+          ? [where.AND]
+          : [];
+
+      where.AND = [
+        ...existingAnd,
+        {
+          OR: [
+            { discountPrice: { ...priceRange, gt: 0 } },
+            {
+              AND: [
+                { OR: [{ discountPrice: null }, { discountPrice: { lte: 0 } }] },
+                { price: priceRange },
+              ],
+            },
+          ],
+        },
+      ];
     }
 
     if (minRating !== undefined) {
@@ -65,26 +87,70 @@ export class ProductRepository {
       where.featured = featured;
     }
 
-    let orderBy: Prisma.ProductOrderByWithRelationInput = { createdAt: 'desc' };
-    if (sortBy === 'price_asc') orderBy = { price: 'asc' };
-    else if (sortBy === 'price_desc') orderBy = { price: 'desc' };
-    else if (sortBy === 'rating') orderBy = { rating: 'desc' };
-    else if (sortBy === 'popular') orderBy = { numReviews: 'desc' };
+    const effectivePrice = (product: { price: number; discountPrice: number | null }) =>
+      product.discountPrice && product.discountPrice > 0
+        ? Math.min(product.price, product.discountPrice)
+        : product.price;
 
-    const [products, total] = await Promise.all([
-      prisma.product.findMany({
+    let products: Prisma.ProductGetPayload<{
+      include: {
+        category: true;
+        subcategory: true;
+        reviews: { select: { rating: true } };
+      };
+    }>[];
+    let total: number;
+
+    if (sortBy === 'price_asc' || sortBy === 'price_desc') {
+      const matchingPrices = await prisma.product.findMany({
         where,
-        include: {
-          category: true,
-          subcategory: true,
-          reviews: { select: { rating: true } },
-        },
-        orderBy,
-        skip,
-        take: limit,
-      }),
-      prisma.product.count({ where }),
-    ]);
+        select: { id: true, price: true, discountPrice: true, createdAt: true },
+        orderBy: { createdAt: 'desc' },
+      });
+
+      total = matchingPrices.length;
+      matchingPrices.sort((a, b) => {
+        const diff = effectivePrice(a) - effectivePrice(b);
+        return sortBy === 'price_asc' ? diff : -diff;
+      });
+
+      const pagedIds = matchingPrices.slice(skip, skip + limit).map((p) => p.id);
+      if (pagedIds.length === 0) {
+        products = [];
+      } else {
+        const unordered = await prisma.product.findMany({
+          where: { id: { in: pagedIds } },
+          include: {
+            category: true,
+            subcategory: true,
+            reviews: { select: { rating: true } },
+          },
+        });
+        const byId = new Map(unordered.map((p) => [p.id, p]));
+        products = pagedIds
+          .map((id) => byId.get(id))
+          .filter((p): p is NonNullable<typeof p> => Boolean(p));
+      }
+    } else {
+      let orderBy: Prisma.ProductOrderByWithRelationInput = { createdAt: 'desc' };
+      if (sortBy === 'rating') orderBy = { rating: 'desc' };
+      else if (sortBy === 'popular') orderBy = { numReviews: 'desc' };
+
+      [products, total] = await Promise.all([
+        prisma.product.findMany({
+          where,
+          include: {
+            category: true,
+            subcategory: true,
+            reviews: { select: { rating: true } },
+          },
+          orderBy,
+          skip,
+          take: limit,
+        }),
+        prisma.product.count({ where }),
+      ]);
+    }
 
     return {
       products: products.map((product) => ({
@@ -104,8 +170,34 @@ export class ProductRepository {
     };
   }
 
+  private async enrichProductReviews<T extends { id: string; reviews: Array<{ rating: number; userId: string }> }>(
+    product: T | null
+  ) {
+    if (!product) return null;
+
+    const verifiedUserIds = await reviewRepository.getVerifiedBuyerUserIds(
+      product.id,
+      product.reviews.map((r) => r.userId)
+    );
+
+    const numReviews = product.reviews.length;
+    const rating = numReviews
+      ? Number((product.reviews.reduce((sum, review) => sum + review.rating, 0) / numReviews).toFixed(1))
+      : 0;
+
+    return {
+      ...product,
+      rating,
+      numReviews,
+      reviews: product.reviews.map((review) => ({
+        ...review,
+        verifiedPurchase: verifiedUserIds.has(review.userId),
+      })),
+    };
+  }
+
   async findById(id: string) {
-    return prisma.product.findUnique({
+    const product = await prisma.product.findUnique({
       where: { id },
       include: {
         category: true,
@@ -120,10 +212,11 @@ export class ProductRepository {
         },
       },
     });
+    return this.enrichProductReviews(product);
   }
 
   async findBySlug(slug: string) {
-    return prisma.product.findUnique({
+    const product = await prisma.product.findUnique({
       where: { slug },
       include: {
         category: true,
@@ -138,6 +231,7 @@ export class ProductRepository {
         },
       },
     });
+    return this.enrichProductReviews(product);
   }
 
   async findFeatured(limit: number = 8) {

@@ -275,6 +275,25 @@ export class ServiceBookingRepository {
       serviceBreakdown: Object.values(breakdownMap),
     };
   }
+
+  async findRecentDuplicate(params: {
+    userId: string;
+    serviceSlug: string;
+    phone: string;
+    location: string;
+    since: Date;
+  }) {
+    return prisma.serviceBooking.findFirst({
+      where: {
+        userId: params.userId,
+        serviceSlug: params.serviceSlug,
+        phone: params.phone,
+        location: params.location,
+        createdAt: { gte: params.since },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
 }
 
 export const serviceBookingRepository = new ServiceBookingRepository();

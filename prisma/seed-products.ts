@@ -718,54 +718,56 @@ async function main() {
 
   // 4. Upsert each product with all detailed attributes and reviews
   console.log(`\n📦 Upserting ${productsData.length} agricultural products...`);
-  for (const item of productsData) {
-    const category = categoryBySlug.get(item.categorySlug);
-    if (!category) {
-      console.warn(`⚠️ Category '${item.categorySlug}' not found. Skipping '${item.title}'.`);
-      continue;
-    }
-
-    let subcategoryId: string | null = null;
-    if (item.subcategorySlug) {
-      const subcategory = subcategoryBySlug.get(item.subcategorySlug);
-      if (subcategory) {
-        subcategoryId = subcategory.id;
-      } else {
-        console.warn(`⚠️ Subcategory '${item.subcategorySlug}' not found for '${item.title}'.`);
+  await Promise.all(
+    productsData.map(async (item) => {
+      const category = categoryBySlug.get(item.categorySlug);
+      if (!category) {
+        console.warn(`⚠️ Category '${item.categorySlug}' not found. Skipping '${item.title}'.`);
+        return;
       }
-    }
 
-    const product = await prisma.product.upsert({
-      where: { slug: item.slug },
-      update: {
-        title: item.title,
-        description: item.description,
-        price: item.price,
-        discountPrice: item.discountPrice,
-        stock: item.stock,
-        featured: item.featured,
-        images: item.images,
-        attributes: item.attributes,
-        categoryId: category.id,
-        subcategoryId,
-      },
-      create: {
-        title: item.title,
-        slug: item.slug,
-        description: item.description,
-        price: item.price,
-        discountPrice: item.discountPrice,
-        stock: item.stock,
-        featured: item.featured,
-        images: item.images,
-        attributes: item.attributes,
-        categoryId: category.id,
-        subcategoryId,
-      },
-    });
+      let subcategoryId: string | null = null;
+      if (item.subcategorySlug) {
+        const subcategory = subcategoryBySlug.get(item.subcategorySlug);
+        if (subcategory) {
+          subcategoryId = subcategory.id;
+        } else {
+          console.warn(`⚠️ Subcategory '${item.subcategorySlug}' not found for '${item.title}'.`);
+        }
+      }
 
-    console.log(`  📦 [${product.slug}] -> Price: ₹${product.discountPrice || product.price} | Stock: ${product.stock}`);
-  }
+      const product = await prisma.product.upsert({
+        where: { slug: item.slug },
+        update: {
+          title: item.title,
+          description: item.description,
+          price: item.price,
+          discountPrice: item.discountPrice,
+          stock: item.stock,
+          featured: item.featured,
+          images: item.images,
+          attributes: item.attributes,
+          categoryId: category.id,
+          subcategoryId,
+        },
+        create: {
+          title: item.title,
+          slug: item.slug,
+          description: item.description,
+          price: item.price,
+          discountPrice: item.discountPrice,
+          stock: item.stock,
+          featured: item.featured,
+          images: item.images,
+          attributes: item.attributes,
+          categoryId: category.id,
+          subcategoryId,
+        },
+      });
+
+      console.log(`  📦 [${product.slug}] -> Price: ₹${product.discountPrice || product.price} | Stock: ${product.stock}`);
+    })
+  );
 
   const totalProducts = await prisma.product.count();
   console.log(`\n🎉 Successfully completed product seeding! Total products in DB: ${totalProducts}.`);

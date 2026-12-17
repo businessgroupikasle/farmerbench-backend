@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { requireAuth, requireAdmin, optionalAuth } from '../middlewares/auth.middleware';
+import { requireAuth, requireAdmin } from '../middlewares/auth.middleware';
 import { validateBody, validateQuery } from '../middlewares/validate.middleware';
 import { bulkEnquiryRateLimiter } from '../middlewares/rateLimit.middleware';
 import { bulkEnquiryService } from '../services/bulkEnquiry.service';
@@ -45,11 +45,34 @@ const UpdateBulkEnquiryStatusSchema = z.object({
   adminNotes: z.string().trim().max(2000).optional().nullable(),
 });
 
-// Public: submit a bulk enquiry (links the customer account when signed in).
-router.post('/', bulkEnquiryRateLimiter, optionalAuth, validateBody(CreateBulkEnquirySchema), async (req, res, next) => {
+// Authenticated: submit a bulk enquiry (requires login).
+router.post('/', bulkEnquiryRateLimiter, requireAuth, validateBody(CreateBulkEnquirySchema), async (req, res, next) => {
   try {
-    const enquiry = await bulkEnquiryService.create(req.body, req.user?.userId);
+    const enquiry = await bulkEnquiryService.create(req.body, req.user!.userId);
     return sendSuccess(res, enquiry, 'Bulk enquiry submitted successfully', 201);
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Signed-in user: list own bulk enquiries
+router.get('/mine', requireAuth, async (req, res, next) => {
+  try {
+    return sendSuccess(res, await bulkEnquiryService.listMine(req.user!.userId));
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Signed-in user: track a bulk enquiry by reference number (with ownership check)
+router.get('/track/:reference', requireAuth, async (req, res, next) => {
+  try {
+    const enquiry = await bulkEnquiryService.trackByReference(
+      req.params.reference,
+      req.user!.userId,
+      req.user!.role
+    );
+    return sendSuccess(res, enquiry);
   } catch (error) {
     next(error);
   }

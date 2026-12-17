@@ -56,8 +56,16 @@ export class OrderService {
     }[] = [];
 
     if (input.items && input.items.length > 0) {
+      const uniqueProductIds = Array.from(new Set(input.items.map((item) => item.productId)));
+      const loadedProducts = await Promise.all(
+        uniqueProductIds.map((id) => productRepository.findById(id))
+      );
+      const productById = new Map(
+        uniqueProductIds.map((id, idx) => [id, loadedProducts[idx]])
+      );
+
       for (const item of input.items) {
-        const product = await productRepository.findById(item.productId);
+        const product = productById.get(item.productId);
         if (!product) {
           throw new AppError(`Product not found: ${item.productId}`, 404);
         }

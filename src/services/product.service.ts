@@ -43,6 +43,54 @@ export class ProductService {
     return productRepository.findFeatured(limit);
   }
 
+  private extractSkusFromAttributes(attributes: unknown): string[] {
+    if (!attributes || typeof attributes !== 'object') return [];
+    const attrs = attributes as Record<string, unknown>;
+    const skus: string[] = [];
+    if (typeof attrs.sku === 'string' && attrs.sku.trim()) {
+      skus.push(attrs.sku.trim());
+    }
+    if (Array.isArray(attrs.variants)) {
+      for (const variant of attrs.variants) {
+        if (variant && typeof variant === 'object') {
+          const sku = (variant as Record<string, unknown>).sku;
+          if (typeof sku === 'string' && sku.trim()) {
+            skus.push(sku.trim());
+          }
+        }
+      }
+    }
+    return skus;
+  }
+
+  private async validateUniqueSkus(attributes: unknown, excludeProductId?: string) {
+    const skus = this.extractSkusFromAttributes(attributes);
+    if (skus.length === 0) return;
+
+    const seen = new Set<string>();
+    for (const sku of skus) {
+      const normalized = sku.toLowerCase();
+      if (seen.has(normalized)) {
+        throw new AppError(`Duplicate variant SKU "${sku}" within the same product`, 400);
+      }
+      seen.add(normalized);
+    }
+
+    const otherProducts = await prisma.product.findMany({
+      where: excludeProductId ? { id: { not: excludeProductId } } : undefined,
+      select: { id: true, title: true, attributes: true },
+    });
+
+    for (const other of otherProducts) {
+      const otherSkus = this.extractSkusFromAttributes(other.attributes);
+      for (const otherSku of otherSkus) {
+        if (seen.has(otherSku.toLowerCase())) {
+          throw new AppError(`SKU "${otherSku}" is already assigned to "${other.title}"`, 409);
+        }
+      }
+    }
+  }
+
   async createProduct(input: CreateProductInput) {
     this.validatePrices(input.price, input.discountPrice);
     const category = await categoryRepository.findById(input.categoryId);
@@ -55,6 +103,8 @@ export class ProductService {
     if (existingSlug) {
       throw new AppError('A product with this slug already exists', 400);
     }
+
+    await this.validateUniqueSkus(input.attributes);
 
     const created = await productRepository.create(input);
     emitProductCreated(created);
@@ -87,6 +137,10 @@ export class ProductService {
       if (existingSlug) {
         throw new AppError('A product with this slug already exists', 400);
       }
+    }
+
+    if (input.attributes !== undefined) {
+      await this.validateUniqueSkus(input.attributes, id);
     }
 
     const updated = await productRepository.update(id, input);
@@ -127,6 +181,18 @@ export class ProductService {
     };
   }
 
+  private sanitizeReviewComment(comment: string): string {
+    const cleaned = comment
+      .replace(/<[^>]*>/g, '')
+      .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
+      .trim();
+
+    if (cleaned.length < 5) {
+      throw new AppError('Review comment must be at least 5 characters', 400);
+    }
+    return cleaned;
+  }
+
   async addReview(userId: string, input: CreateReviewInput) {
     const product = await productRepository.findById(input.productId);
     if (!product) {
@@ -138,7 +204,10 @@ export class ProductService {
       throw new AppError('You have already submitted a review for this product', 409);
     }
 
-    return reviewRepository.create(userId, input);
+    return reviewRepository.create(userId, {
+      ...input,
+      comment: this.sanitizeReviewComment(input.comment),
+    });
   }
 
   async updateReview(reviewId: string, userId: string, data: { rating?: number; comment?: string }, userRole: string) {
@@ -151,7 +220,12 @@ export class ProductService {
       throw new AppError('You can only modify your own review', 403);
     }
 
-    return reviewRepository.update(reviewId, data);
+    const sanitizedData = {
+      ...data,
+      comment: data.comment !== undefined ? this.sanitizeReviewComment(data.comment) : undefined,
+    };
+
+    return reviewRepository.update(reviewId, sanitizedData);
   }
 
   async deleteReview(reviewId: string, userId: string, userRole: string) {

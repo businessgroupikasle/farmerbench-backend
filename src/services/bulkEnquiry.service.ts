@@ -37,7 +37,7 @@ export class BulkEnquiryService {
   }
 
   /** The record is written before the success response is sent, so the UI only confirms saved enquiries. */
-  async create(input: CreateBulkEnquiryInput, userId?: string) {
+  async create(input: CreateBulkEnquiryInput, userId: string) {
     const product = input.productId
       ? await prisma.product.findUnique({ where: { id: input.productId }, select: { id: true, title: true, slug: true } })
       : null;
@@ -48,6 +48,23 @@ export class BulkEnquiryService {
 
     const phone = normalizeIndianMobile(input.phone);
     if (!phone) throw new AppError('Enter a valid 10-digit Indian mobile number', 400);
+
+    const duplicate = await prisma.bulkEnquiry.findFirst({
+      where: {
+        userId,
+        productTitle,
+        phone,
+        location: input.location,
+        createdAt: { gte: new Date(Date.now() - 15_000) },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+    if (duplicate) {
+      throw new AppError(
+        `A similar bulk enquiry (${duplicate.reference}) was just submitted. Please wait a moment before submitting again.`,
+        409
+      );
+    }
 
     let reference = this.generateReference();
     for (let attempt = 0; attempt < 5; attempt++) {
@@ -70,7 +87,7 @@ export class BulkEnquiryService {
         email: input.email || null,
         location: input.location,
         notes: input.notes || null,
-        userId: userId || null,
+        userId,
       },
       include: enquiryInclude,
     });
@@ -78,6 +95,46 @@ export class BulkEnquiryService {
     await syncCustomerPhone(userId, phone);
     emitBulkEnquiryCreated(enquiry);
     return enquiry;
+  }
+
+  async listMine(userId: string) {
+    return prisma.bulkEnquiry.findMany({
+      where: { userId },
+      include: enquiryInclude,
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
+  async trackByReference(reference: string, userId: string, userRole?: string) {
+    const normalized = String(reference || '').trim().toUpperCase();
+    if (!normalized) {
+      throw new AppError('Please enter a valid bulk enquiry reference number.', 400);
+    }
+
+    const enquiry = await prisma.bulkEnquiry.findUnique({
+      where: { reference: normalized },
+      include: enquiryInclude,
+    });
+    if (!enquiry) {
+      throw new AppError(`No bulk enquiry found for reference "${normalized}".`, 404);
+    }
+
+    if (userRole !== 'ADMIN' && enquiry.userId !== userId) {
+      throw new AppError('You do not have permission to view this bulk enquiry.', 403);
+    }
+
+    const sanitizedNotes = enquiry.adminNotes
+      ? enquiry.adminNotes
+          .split('\n')
+          .filter((line) => !/^\s*\[INTERNAL:/i.test(line))
+          .join('\n')
+          .trim() || null
+      : null;
+
+    return {
+      ...enquiry,
+      adminNotes: sanitizedNotes,
+    };
   }
 
   async list(query: BulkEnquiryQuery) {

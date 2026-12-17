@@ -211,6 +211,10 @@ export class OrderRepository {
   }
 
   async updateStatus(orderId: string, orderStatus: OrderStatus, paymentStatus?: PaymentStatus) {
+    if (orderStatus === 'CANCELLED') {
+      return this.cancelOrderWithStockRestore(orderId, paymentStatus);
+    }
+
     return prisma.order.update({
       where: { id: orderId },
       data: {
@@ -232,6 +236,78 @@ export class OrderRepository {
           select: { id: true, name: true, email: true },
         },
       },
+    });
+  }
+
+  async cancelOrderWithStockRestore(orderId: string, paymentStatus?: PaymentStatus) {
+    return prisma.$transaction(async (tx) => {
+      // Atomic guard: claim the transition to CANCELLED once so duplicate cancellations
+      // cannot restore inventory multiple times.
+      const claimed = await tx.order.updateMany({
+        where: { id: orderId, orderStatus: { not: 'CANCELLED' } },
+        data: {
+          orderStatus: 'CANCELLED',
+          paymentStatus: paymentStatus || undefined,
+        },
+      });
+
+      const order = await tx.order.findUnique({
+        where: { id: orderId },
+        include: {
+          items: true,
+          shippingAddress: true,
+          payment: true,
+          user: {
+            select: { id: true, name: true, email: true },
+          },
+        },
+      });
+
+      if (!order) {
+        return null;
+      }
+
+      if (claimed.count === 0) {
+        // Already cancelled: return preserved record without restoring stock again.
+        return order;
+      }
+
+      if (paymentStatus && order.payment) {
+        await tx.payment.update({
+          where: { orderId: order.id },
+          data: { status: paymentStatus },
+        });
+      }
+
+      const stockWasDeducted = order.paymentMethod !== 'RAZORPAY' || order.paymentStatus === 'PAID';
+      if (stockWasDeducted) {
+        for (const item of order.items) {
+          await tx.$queryRaw`SELECT id FROM "Product" WHERE id = ${item.productId} FOR UPDATE`;
+          const product = await tx.product.findUnique({ where: { id: item.productId } });
+          if (!product) continue;
+
+          if (item.variantId) {
+            const attrs = (product.attributes as Record<string, any>) || {};
+            const variants = Array.isArray(attrs.variants) ? attrs.variants : [];
+            const nextVariants = variants.map((variant: any) => {
+              if (![variant.id, variant.variantId, variant.sku].includes(item.variantId)) return variant;
+              const currentStock = Number(variant.stock) || 0;
+              return { ...variant, stock: currentStock + item.quantity };
+            });
+            await tx.product.update({
+              where: { id: product.id },
+              data: { attributes: { ...attrs, variants: nextVariants } },
+            });
+          } else {
+            await tx.product.update({
+              where: { id: product.id },
+              data: { stock: { increment: item.quantity } },
+            });
+          }
+        }
+      }
+
+      return order;
     });
   }
 

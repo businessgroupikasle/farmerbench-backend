@@ -296,6 +296,7 @@ model Payment {
   order         Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
   amount        Float
   method        PaymentMethod
+  methodDetail  String?
   status        PaymentStatus @default(PENDING)
   transactionId String?
   razorpayOrderId String?     @unique

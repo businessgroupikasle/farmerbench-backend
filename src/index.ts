@@ -120,6 +120,65 @@ app.get('/api/health', async (_req, res) => {
   }
 });
 
+// Dynamic XML Sitemap (includes all individual products & published blogs)
+const escapeXml = (str: string) =>
+  str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+app.get(['/sitemap.xml', '/api/sitemap.xml'], async (_req, res) => {
+  try {
+    const baseUrl = 'https://agriera.in';
+    const [products, blogs] = await Promise.all([
+      prisma.product.findMany({ select: { slug: true, updatedAt: true } }),
+      prisma.blog.findMany({ where: { status: 'PUBLISHED' }, select: { slug: true, updatedAt: true } }),
+    ]);
+
+    const staticRoutes = [
+      { path: '/', changefreq: 'daily', priority: '1.0' },
+      { path: '/products', changefreq: 'daily', priority: '0.9' },
+      { path: '/services', changefreq: 'monthly', priority: '0.8' },
+      { path: '/services/farm-development', changefreq: 'monthly', priority: '0.8' },
+      { path: '/services/well-development', changefreq: 'monthly', priority: '0.8' },
+      { path: '/services/drip-irrigation', changefreq: 'monthly', priority: '0.8' },
+      { path: '/services/farm-consultancy', changefreq: 'monthly', priority: '0.8' },
+      { path: '/services/crop-doctor', changefreq: 'weekly', priority: '0.8' },
+      { path: '/crop-calendar', changefreq: 'monthly', priority: '0.7' },
+      { path: '/weather', changefreq: 'daily', priority: '0.7' },
+      { path: '/blog', changefreq: 'weekly', priority: '0.8' },
+      { path: '/about', changefreq: 'monthly', priority: '0.6' },
+      { path: '/contact', changefreq: 'monthly', priority: '0.6' },
+      { path: '/faq', changefreq: 'monthly', priority: '0.6' },
+      { path: '/shipping', changefreq: 'yearly', priority: '0.4' },
+      { path: '/returns', changefreq: 'yearly', priority: '0.4' },
+      { path: '/terms', changefreq: 'yearly', priority: '0.3' },
+      { path: '/privacy', changefreq: 'yearly', priority: '0.3' },
+    ];
+
+    const today = new Date().toISOString().split('T')[0];
+    const urls = [
+      ...staticRoutes.map(
+        (r) =>
+          `  <url>\n    <loc>${baseUrl}${r.path}</loc>\n    <lastmod>${today}</lastmod>\n    <changefreq>${r.changefreq}</changefreq>\n    <priority>${r.priority}</priority>\n  </url>`
+      ),
+      ...products.map(
+        (p) =>
+          `  <url>\n    <loc>${escapeXml(`${baseUrl}/product/${p.slug}`)}</loc>\n    <lastmod>${p.updatedAt.toISOString().split('T')[0]}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.8</priority>\n  </url>`
+      ),
+      ...blogs.map(
+        (b) =>
+          `  <url>\n    <loc>${escapeXml(`${baseUrl}/blog/${b.slug}`)}</loc>\n    <lastmod>${b.updatedAt.toISOString().split('T')[0]}</lastmod>\n    <changefreq>monthly</changefreq>\n    <priority>0.7</priority>\n  </url>`
+      ),
+    ];
+
+    res.header('Content-Type', 'application/xml; charset=utf-8');
+    return res.status(200).send(
+      `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>`
+    );
+  } catch (error) {
+    console.error('Sitemap generation failed:', error);
+    return res.status(500).type('text/plain').send('Unable to generate sitemap');
+  }
+});
+
 // API Routes
 app.use('/api', apiRouter);
 
