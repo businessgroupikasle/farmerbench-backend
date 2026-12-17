@@ -885,51 +885,358 @@ function slugifyEmailPart(name: string): string {
     .replace(/^\.+|\.+$/g, '');
 }
 
+interface CuratedReview {
+  name: string;
+  rating: number;
+  comment: string;
+}
+
+interface CuratedProductReviewSet {
+  label: string;
+  keywords: string[];
+  reviews: CuratedReview[];
+}
+
+const CURATED_PRODUCT_REVIEWS: CuratedProductReviewSet[] = [
+  {
+    label: 'Bio Potash',
+    keywords: ['bio potash', 'bio-potash'],
+    reviews: [
+      { name: 'Murugesan K', rating: 5, comment: 'வாழை தோப்புக்கு போட்டேன், குலை நல்லா திரட்சியா, எடையா வந்திருக்கு. சூப்பர் தரம்!' },
+      { name: 'Senthil Nathan', rating: 5, comment: 'Bio Potash semma result bro. Banana bunch weight nalla improve aagiruku. Worth every rupee.' },
+      { name: 'Arun Kumar', rating: 5, comment: 'Excellent organic potash. Noticeable improvement in fruit size and sweetness in my tomato crop.' },
+      { name: 'Suresh Nair', rating: 5, comment: 'വാഴയ്ക്കും കിഴങ്ങുവർഗ്ഗങ്ങൾക്കും വളരെ നല്ലതാണ്. നല്ല വിളവ് ലഭിച്ചു.' },
+      { name: 'Ramesh Yadav', rating: 5, comment: 'आलू और प्याज की फसल के लिए बेहतरीन बायो पोटाश है। दाने का आकार बड़ा हुआ।' },
+      { name: 'Palanivel S', rating: 5, comment: 'மஞ்சள் கிழங்கு நல்லா பெருத்து வந்திருக்கு. மண்ணுக்கு எந்த கெடுதலும் இல்லாத இயற்கை உரம்.' },
+      { name: 'Vignesh P', rating: 4, comment: 'Packing super ah irundhuchu. Delivery 1 day late, aana quality top notch.' },
+      { name: 'Karthik Raja', rating: 5, comment: 'Very good water solubility and soil-friendly product. Recommended for sugarcane farmers.' },
+      { name: 'Biju Thomas', rating: 5, comment: 'നല്ല പാക്കിങ്, കൃത്യസമയത്ത് ഡെലിവറി. ഫലം കണ്ടു തുടങ്ങി.' },
+      { name: 'Vikram Singh', rating: 5, comment: 'पूरी तरह से जैविक है। मिट्टी की उर्वरा शक्ति बढ़ी है।' },
+      { name: 'Lakshmi Priya', rating: 5, comment: 'மாடித் தோட்டத்து செடிகளுக்கு கொடுத்தேன். பூக்களும் காய்களும் நல்லா நிறம் பிடிக்குது.' },
+      { name: 'Gopi Krishnan', rating: 5, comment: 'Potato & onion farm-ku use pannen. Shining and storage life nalla increase aachu.' },
+      { name: 'Anand R', rating: 4, comment: 'Good alternative to chemical MOP. Consistent quality from AgriEra.' },
+      { name: 'Manoj V', rating: 5, comment: 'കപ്പയ്ക്കും ചേനയ്ക്കും നല്ല വളർച്ചയും വണ്ണവും കിട്ടി.' },
+      { name: 'Sanjay Verma', rating: 5, comment: 'अच्छा प्रोडक्ट है भाई। रेट भी ठीक है और असर भी बढ़िया।' },
+      { name: 'Ramasamy M', rating: 5, comment: 'கரும்பு பயிருக்கு இட்டேன், சர்க்கரை சத்து கூடி எடை நல்லா வந்திருக்கு.' },
+      { name: 'Dinesh Kumar', rating: 5, comment: 'Local shop-la vanguna potash vida idhu romba nalla work aaguthu.' },
+      { name: 'Meenakshi S', rating: 5, comment: 'Easy to apply and gives steady results without burning the roots.' },
+      { name: 'Unnikrishnan', rating: 4, comment: 'തെങ്ങിന് ഇട്ടു കൊടുത്തു, തേങ്ങയുടെ വലിപ്പം കൂടുന്നുണ്ട്.' },
+      { name: 'Amit Sharma', rating: 5, comment: 'फसलों में रोग प्रतिरोधक क्षमता बढ़ाने में काफी मददगार है।' },
+      { name: 'Velmurugan T', rating: 5, comment: 'விலை நியாயமா இருக்கு. 50 கிலோ மூட்டை நல்லா பேக் பண்ணி அனுப்பிருக்காங்க.' },
+      { name: 'Prakash V', rating: 5, comment: 'Chili and brinjal-ku semma result. Flower drop kammi aagiruchu.' },
+      { name: 'Kavitha R', rating: 5, comment: 'Happy with the purchase. My terrace garden vegetables taste much better now.' },
+    ],
+  },
+  {
+    label: 'Neem Seed Powder',
+    keywords: ['neem seed powder', 'neem-seed-powder', 'neem cake'],
+    reviews: [
+      { name: 'Shanmugam P', rating: 5, comment: 'வேப்பம் புண்ணாக்கு நல்ல சுத்தமா இருக்கு. வேர் புழு தொல்லை சுத்தமா இல்லை.' },
+      { name: 'Aravind S', rating: 5, comment: 'Original neem cake smell! Soil nematodes control panna super ah iruku.' },
+      { name: 'Rajesh K', rating: 5, comment: 'Pure and finely crushed neem seed powder. Keeps soil pests away effectively.' },
+      { name: 'Mohanan Pillai', rating: 5, comment: 'വേരിനെ ബാധിക്കുന്ന കീടങ്ങളെ അകറ്റാൻ ഏറ്റവും നല്ലത്. ശുദ്ധമായ വേപ്പിൻ പിണ്ണാക്ക്.' },
+      { name: 'Manish Tiwari', rating: 5, comment: 'असली नीम खली है। मिट्टी में दीमक और कीड़ों से बढ़िया सुरक्षा मिलती है।' },
+      { name: 'Sokkalingam', rating: 5, comment: 'காய்கறி செடிகளுக்கு அடியுரமா போட்டேன். மண் நல்லா பொலபொலன்னு ஆயிருச்சு.' },
+      { name: 'Ganesh Kumar', rating: 4, comment: 'Good quality, no sand or dust mixing. Worth the price.' },
+      { name: 'Neha Patel', rating: 5, comment: 'Using it in my potting mix for roses and hibiscus. Zero root rot issues so far.' },
+      { name: 'Ragesh C', rating: 5, comment: 'പച്ചക്കറി കൃഷിയിൽ നല്ല മാറ്റം കാണുന്നുണ്ട്. മണ്ണ് വളക്കൂറുള്ളതാകുന്നു.' },
+      { name: 'Rameshwar Prasad', rating: 5, comment: 'पौधों की जड़ें मजबूत हो रही हैं और खाद का काम भी करता है।' },
+      { name: 'Dhanalakshmi', rating: 5, comment: 'செடிகளுக்கு இயற்கை பாதுகாப்பு. கலப்படம் இல்லாத சுத்தமான பொருள்.' },
+      { name: 'Balaji M', rating: 5, comment: 'Coconut tree-ku base la potten. White grub problem reduce aagiruchu.' },
+      { name: 'Dr. Swaminathan', rating: 5, comment: 'Rich in natural azadirachtin content. Ideal as a basal organic soil amendment.' },
+      { name: 'Jinto Jose', rating: 4, comment: 'നല്ല ഉൽപ്പന്നമാണ്. പാക്കിങ് ഇനിയും കുറച്ചുകൂടി ബലമാക്കാം.' },
+      { name: 'Deepak Sharma', rating: 5, comment: 'बहुत ही बढ़िया क्वालिटी। गमलों के पौधों के लिए एकदम सही है।' },
+      { name: 'Kathirvel T', rating: 5, comment: 'மல்லிகை செடிகளுக்கு கொடுத்தேன், நல்லா தளிர் விட்டு பூவெடுக்குது.' },
+      { name: 'Mani Maran', rating: 5, comment: 'Neem seed powder super bro. Slow release fertilizer maari work aaguthu.' },
+      { name: 'Priya Nair', rating: 5, comment: 'Freshly ground aroma and great value for bulk farm application.' },
+      { name: 'Shaji Varghese', rating: 5, comment: 'കുരുമുളക് കൊടികൾക്ക് ഇട്ടു, നല്ല പ്രതിരോധശേഷി കിട്ടുന്നുണ്ട്.' },
+      { name: 'Rajendra Singh', rating: 5, comment: 'जैविक खेती करने वालों के लिए यह बहुत उपयोगी उत्पाद है।' },
+      { name: 'Revathi K', rating: 5, comment: 'மாடித் தோட்டத்திற்கு இதான் சிறந்த தேர்வு. மண் பூச்சிகள் இல்லை.' },
+      { name: 'Siva Kumar', rating: 5, comment: 'Mix with vermicompost and apply, result vera level irukum!' },
+      { name: 'Arjun Reddy', rating: 4, comment: 'Satisfied with the quality and prompt delivery to our farm.' },
+    ],
+  },
+  {
+    label: 'NPK Organic Fertilizer',
+    keywords: ['npk'],
+    reviews: [
+      { name: 'Natarajan V', rating: 5, comment: 'நெல் வயலுக்கு போட்டேன். பயிர் நல்லா பச்சையா, செழிப்பா வளர்ந்திருக்கு.' },
+      { name: 'Pradeep S', rating: 5, comment: 'Balanced nutrition bro. Paddy and vegetables rendukume semma growth.' },
+      { name: 'Senthil Kumar', rating: 5, comment: 'Complete organic NPK solution. Reduced my dependency on chemical urea and DAP.' },
+      { name: 'Sunny Thomas', rating: 5, comment: 'ചെടികൾക്ക് വേണ്ട എല്ലാ പോഷകങ്ങളും ഇതിലുണ്ട്. നല്ല പച്ചപ്പ് കാണുന്നു.' },
+      { name: 'Pankaj Sharma', rating: 5, comment: 'संतुलित जैविक खाद है। सब्जियों और अनाज की फसलों में बढ़िया पैदावार मिली।' },
+      { name: 'Marimuthu P', rating: 5, comment: 'கெமிக்கல் உரத்தை விட இது மண்ணுக்கு ரொம்ப நல்லது. நல்ல மகசூல் கிடைச்சது.' },
+      { name: 'Hariharan K', rating: 4, comment: 'Result konjam slow-a aarambikkum, aana long lasting-a iruku. Good product.' },
+      { name: 'Divya M', rating: 5, comment: 'Safe for home gardens and kids. My flowering plants bloomed heavily.' },
+      { name: 'Madhavan Nair', rating: 5, comment: 'ജൈവകൃഷിക്ക് അനുയോജ്യമായ മികച്ച വളം. വീണ്ടും ഓർഡർ ചെയ്യും.' },
+      { name: 'Ram Naresh', rating: 5, comment: 'मिट्टी में नमी बनी रहती है और पौधे स्वस्थ दिखते हैं।' },
+      { name: 'Kamala S', rating: 5, comment: 'ரோஜா, மல்லிகை செடிகளுக்கு போட்டேன், நல்லா கொத்து கொத்தா பூக்குது.' },
+      { name: 'Gokul Nath', rating: 5, comment: '50kg bag price reasonable ah iruku. Soil texture nalla improve aagiruchu.' },
+      { name: 'Kishore R', rating: 5, comment: 'Excellent granulation and easy broadcasting in large fields.' },
+      { name: 'Vineeth Kumar', rating: 4, comment: 'വാഴയ്ക്ക് ഇട്ടു, നല്ല മാറ്റം ഉണ്ട്. ഡെലിവറി വേഗത്തിലായിരുന്നു.' },
+      { name: 'Satish Gupta', rating: 5, comment: 'कीमत के हिसाब से बहुत ही शानदार क्वालिटी है।' },
+      { name: 'Vadivelu M', rating: 5, comment: 'தக்காளி, கத்தரிக்காய் செடிகள் நல்லா தூர் கட்டி காய்க்குது.' },
+      { name: 'Selvamani R', rating: 5, comment: '100% organic-nu nambi vangalam. AgriEra quality epovume super.' },
+      { name: 'Anitha P', rating: 5, comment: 'No foul smell and very effective for raised vegetable beds.' },
+      { name: 'Prashanth K', rating: 5, comment: 'പച്ചക്കറി തോട്ടത്തിൽ നല്ല വിളവ് ലഭിച്ചു.' },
+      { name: 'Vijay Pratap', rating: 5, comment: 'गेहूं और धान के लिए बेहतरीन जैविक NPK।' },
+      { name: 'Palanisamy K', rating: 5, comment: 'பயிர் சோர்வில்லாமல் நல்லா பசுமையா இருக்கு. நம்பி வாங்கலாம்.' },
+      { name: 'Sathish R', rating: 5, comment: 'Good microbial activity and healthy root zone development.' },
+      { name: 'Chitra Devi', rating: 4, comment: 'Good all-purpose organic fertilizer for seasonal crops.' },
+    ],
+  },
+  {
+    label: 'Galagon RPW — Red Palm Weevil Trap',
+    keywords: ['galagon rpw', 'galagon-rpw', 'red palm weevil'],
+    reviews: [
+      { name: 'Thangavelu M', rating: 5, comment: 'தென்னந்தோப்புல வச்ச ஒரே வாரத்துல 15 சிவப்பு கூன்வண்டு மாட்டுச்சு. செம ரிசல்ட்!' },
+      { name: 'Saravanan R', rating: 5, comment: 'Coconut farm-ku must buy trap bro. Red palm weevil control 100% work aaguthu.' },
+      { name: 'Raghavan K', rating: 5, comment: 'Highly effective pheromone trap. Saved several young coconut palms in our grove.' },
+      { name: 'Joseph Mathew', rating: 5, comment: 'തെങ്ങിനെ ആക്രമിക്കുന്ന ചെമ്പൻചെല്ലിയെ പിടിക്കാൻ ഏറ്റവും നല്ല ട്രാപ്പ്.' },
+      { name: 'Rajesh Verma', rating: 5, comment: 'नारियल के बागानों में लाल ताड़ घुन को नियंत्रित करने का सबसे असरदार तरीका।' },
+      { name: 'Periyasamy', rating: 5, comment: 'மருந்து அடிக்காமலேயே பூச்சியை பிடிக்க முடியுது. தென்னை விவசாயிகளுக்கு வரப்பிரசாதம்.' },
+      { name: 'Karthikeyan', rating: 5, comment: 'Lure smell nalla strong ah iruku. Trap bucket quality kuda sturdy ah iruku.' },
+      { name: 'Subramanian S', rating: 4, comment: 'Easy to install and maintain. Recommended to hang 1 trap per acre.' },
+      { name: 'Thomas George', rating: 5, comment: 'ആദ്യത്തെ ആഴ്ചയിൽ തന്നെ ഒരുപാട് വണ്ടുകൾ കുടുങ്ങി. വളരെ ഉപകാരപ്രദം.' },
+      { name: 'Sunil Kumar', rating: 5, comment: 'बिना किसी केमिकल के कीट नियंत्रण हो रहा है। बढ़िया क्वालिटी।' },
+      { name: 'Mayilswamy', rating: 5, comment: 'எங்க பொள்ளாச்சி தோப்புல 10 டிராப் வாங்கி வச்சிருக்கோம், நல்லா வேலை செய்யுது.' },
+      { name: 'Vikram R', rating: 5, comment: 'Pollachi coconut farmers ellarum idha use pannalam. Cost effective solution.' },
+      { name: 'Nandakumar', rating: 5, comment: 'Durable plastic body that withstands harsh sun and rain.' },
+      { name: 'Raju Nair', rating: 5, comment: 'നല്ല ഈട് നിൽക്കുന്ന പ്ലാസ്റ്റിക് ആണ്. ലൂറിന്റെ വീര്യം നന്നായിട്ടുണ്ട്.' },
+      { name: 'Mahesh Yadav', rating: 4, comment: 'डिलीवरी थोड़ी लेट हुई, लेकिन ट्रैप बहुत अच्छे से काम कर रहा है।' },
+      { name: 'Kaliappan', rating: 5, comment: 'வண்டுகள் உள்ளே போனா வெளியே வர முடியல. வடிவமைப்பு அருமையா இருக்கு.' },
+      { name: 'Muthu Kumaran', rating: 5, comment: 'Pheromone lure replacement kuda kidaikuma? Trap performance 10/10.' },
+      { name: 'Suresh Babu', rating: 5, comment: 'Eco-friendly and completely safe for beneficial insects and pollinators.' },
+      { name: 'Babu Raj', rating: 5, comment: 'കേര കർഷകർക്ക് വളരെ വലിയ സഹായമാണ് ഈ ട്രാപ്പ്.' },
+      { name: 'Devendra Singh', rating: 5, comment: 'इस्तेमाल करने में बहुत आसान है। बाग में कीड़ों की संख्या काफी कम हो गई।' },
+      { name: 'Sengottaiyan', rating: 5, comment: 'விலை குறைவு, தரம் அதிகம். எல்லா தென்னை விவசாயிகளும் வாங்கலாம்.' },
+      { name: 'Ramesh P', rating: 5, comment: '3 days la result theriyuthu bro. Super trap.' },
+      { name: 'Anandhi M', rating: 5, comment: 'Essential IPM tool for maintaining healthy coconut plantations.' },
+    ],
+  },
+  {
+    label: 'Galagon RB — Rhinoceros Beetle Trap',
+    keywords: ['galagon rb', 'galagon-rb', 'rhinoceros beetle'],
+    reviews: [
+      { name: 'Chinnasamy', rating: 5, comment: 'காண்டாமிருக வண்டு தொல்லைக்கு இதான் அருமையான தீர்வு. குருத்து சேதம் நின்னுடுச்சு.' },
+      { name: 'Siva Sankar', rating: 5, comment: 'Rhinoceros beetle problem clear aagiruchu. Very effective pheromone lure.' },
+      { name: 'Vijay Kumar', rating: 5, comment: 'Works reliably throughout the season. Significant reduction in frond damage.' },
+      { name: 'Kurian Mathew', rating: 5, comment: 'കൊമ്പൻചെല്ലിയെ പിടിക്കാൻ വളരെ ഫലപ്രദമാണ്. നല്ല ക്വാളിറ്റി.' },
+      { name: 'Harish Chandra', rating: 5, comment: 'गैंडा भृंग कीट के नियंत्रण के लिए उत्कृष्ट ट्रैप है।' },
+      { name: 'Arumugam', rating: 5, comment: 'ராத்திரி நேரத்துல நிறைய வண்டுகள் வந்து மாட்டுது. நல்ல தயாரிப்பு.' },
+      { name: 'Senthil Vel', rating: 4, comment: 'Setup panna romba easy. Price reasonable ah iruku.' },
+      { name: 'Deepak Raj', rating: 5, comment: 'Best organic pest trap we have used in our 5-acre coconut farm.' },
+      { name: 'Antony P', rating: 5, comment: 'മരുന്നടിക്കാതെ തന്നെ വണ്ടുകളെ ഒഴിവാക്കാം. നന്ദി AgriEra.' },
+      { name: 'Prakash Mishra', rating: 5, comment: 'मजबूत प्लास्टिक और लंबे समय तक चलने वाला ल्यूर है।' },
+      { name: 'Kuppusamy', rating: 5, comment: 'இளம் தென்னை மரங்களை காப்பாத்த இது ரொம்ப உதவியா இருக்கு.' },
+      { name: 'Vigneshwaran', rating: 5, comment: 'Original Galagon trap. RPW and RB rendume vaangi use panrom, super result.' },
+      { name: 'Lakshmanan', rating: 5, comment: 'Simple design, effective capture rate, and zero chemical residue.' },
+      { name: 'Varghese K', rating: 5, comment: 'എല്ലാവർക്കും ധൈര്യമായി വാങ്ങാം, നല്ല ഫലമുണ്ട്.' },
+      { name: 'Vinay Kumar', rating: 5, comment: 'बहुत बढ़िया प्रोडक्ट। समय पर डिलीवरी हुई।' },
+      { name: 'Nallathambi', rating: 5, comment: 'நல்லா பேக் பண்ணி வந்திருக்கு. தோப்புக்கு நாலு டிராப் மாட்டிருக்கேன்.' },
+      { name: 'Prabhu K', rating: 4, comment: 'Good quality trap. Instructions clear ah irundhuchu.' },
+      { name: 'Meera Nair', rating: 5, comment: 'Noticed a clear drop in beetle activity within two weeks of installation.' },
+      { name: 'Soman K', rating: 5, comment: 'കേടുപാടുകൾ ഇല്ലാത്ത പാക്കിങ്. നല്ല റിസൾട്ട്.' },
+      { name: 'Ratan Lal', rating: 5, comment: 'नारियल की खेती के लिए बहुत उपयोगी और सस्ता उपाय।' },
+      { name: 'Subbiah M', rating: 5, comment: 'குறைந்த செலவில் நல்ல பாதுகாப்பு கிடைக்குது.' },
+      { name: 'Karthik M', rating: 5, comment: 'Sturdy bucket and powerful scent. Worth buying.' },
+      { name: 'Gowtham R', rating: 5, comment: 'A must-have sustainable pest control tool for palm growers.' },
+    ],
+  },
+  {
+    label: 'Poochi Viratti Pest Repellent',
+    keywords: ['poochi viratti', 'poochi-viratti'],
+    reviews: [
+      { name: 'Anbarasan K', rating: 5, comment: 'இயற்கை பூச்சி விரட்டி ரொம்ப நல்லா வேலை செய்யுது. மிளகாய் செடி இலை சுருட்டல் சரியாச்சு.' },
+      { name: 'Kathiravan', rating: 5, comment: 'Chemical illama pest control panna best liquid bro. 2 sprays-la ellam clear.' },
+      { name: 'Dr. Anand K', rating: 5, comment: 'Broad-spectrum botanical pest repellent. Completely safe for vegetable crops.' },
+      { name: 'Mini Sebastian', rating: 5, comment: 'കീടനാശിനികൾ ഇല്ലാത്ത നല്ല കീട അകറ്റിനി. പച്ചക്കറികളിൽ ഉപയോഗിച്ചു.' },
+      { name: 'Satish Kumar', rating: 5, comment: 'पूरी तरह प्राकृतिक कीट भगाने वाला स्प्रे है। बहुत असरदार है।' },
+      { name: 'Selvi M', rating: 5, comment: 'மாடித் தோட்டத்து மாவுப்பூச்சிக்கு தெளிச்சேன். நல்லா கட்டுப்படுத்திருக்கு.' },
+      { name: 'Harish Balaji', rating: 5, comment: 'Strong herbal smell. Insects odi poiruchu. Safe for terrace garden.' },
+      { name: 'Ramesh Babu', rating: 4, comment: 'Good organic formulation. Works best when sprayed early in the morning.' },
+      { name: 'Ajith Kumar', rating: 5, comment: 'നല്ല റിസൾട്ട് ഉണ്ട്. ഇലതീനി പുഴുക്കൾ കുറഞ്ഞു.' },
+      { name: 'Mohan Lal', rating: 5, comment: 'सब्जियों में सफेद मक्खी और माहू पर बढ़िया काम किया।' },
+      { name: 'Kalaivani', rating: 5, comment: 'கத்திரிக்காய் செடிகளில் இருந்த பூச்சி தொல்லை நீங்கிடுச்சு. நன்றி AgriEra!' },
+      { name: 'Naveen Raj', rating: 5, comment: '5 litre can romba economical. Packing leak illama vandhuchu.' },
+      { name: 'Sridevi K', rating: 5, comment: 'Gentle on plants yet tough on aphids and sucking pests.' },
+      { name: 'Deepak Nair', rating: 5, comment: 'ജൈവകൃഷിക്ക് വിശ്വസിച്ച് ഉപയോഗിക്കാം.' },
+      { name: 'Kiran Verma', rating: 5, comment: 'बिना किसी नुकसान के फसलों की सुरक्षा करता है।' },
+      { name: 'Sivakumar T', rating: 5, comment: 'வாசனை நல்லா மூலிகை வாசனையா இருக்கு. செயற்கை ரசாயனம் இல்லே.' },
+      { name: 'Jeeva R', rating: 4, comment: 'Quality super. Continuous-a 10 days once spray panna pest varadhu.' },
+      { name: 'Fathima Beevi', rating: 5, comment: 'Very effective on jasmine budworm and thrips.' },
+      { name: 'Sreejith M', rating: 5, comment: 'കൃത്യസമയത്ത് എത്തി. നല്ല ഉൽപ്പന്നം.' },
+      { name: 'Anil Yadav', rating: 5, comment: 'अच्छा उत्पाद है, कीमत भी सही है।' },
+      { name: 'Kannan S', rating: 5, comment: 'விவசாயிகளுக்கு ரொம்ப பயனுள்ள பொருள்.' },
+      { name: 'Raghu M', rating: 5, comment: 'Brinjal and tomato crops-ku super ah iruku.' },
+      { name: 'Nisha V', rating: 5, comment: 'Will definitely reorder once this can finishes.' },
+    ],
+  },
+  {
+    label: 'Panchagavya Liquid (5 Litres)',
+    keywords: ['panchagavya'],
+    reviews: [
+      { name: 'Muthu Selvam', rating: 5, comment: 'Super product bro.. milagai thotathuku spray pannen, nalla pookal vara aarambichiduchu.' },
+      { name: 'Karthikeyan R', rating: 5, comment: 'நல்ல தரம். பஞ்சகாவியம் வாசனை நல்லா ஒரிஜினலா இருக்கு. காய்ப்பு நல்லா கூடிருக்கு.' },
+      { name: 'Suresh Nair', rating: 5, comment: 'നല്ല പഞ്ചഗവ്യം ആണ്. വാഴയ്ക്കും പച്ചക്കറിക്കും കൊടുത്തു, നല്ല മാറ്റം ഉണ്ട്.' },
+      { name: 'Rajesh Kumar', rating: 4, comment: 'Good organic product. Delivery took 1 day extra, but quality is top notch.' },
+      { name: 'Vikram Singh', rating: 5, comment: 'बढ़िया पंचगव्य है भाई। टमाटर और बैंगन के पौधों में अच्छा रिजल्ट मिला।' },
+      { name: 'Deepa M', rating: 5, comment: 'எங்க வீட்டு மாடித் தோட்டத்து பூச்செடிகளுக்கு பயன்படுத்தினேன். பூக்கள் நல்லா பெரிசா பூக்குது.' },
+      { name: 'Senthil', rating: 5, comment: 'Paasanam thanni la kalanthu vitten. Payir nalla pachaiya thoor katti vandhuruku.' },
+      { name: 'Prakash', rating: 5, comment: 'Original panchagavya smell. Not diluted like other local brands.' },
+      { name: 'Manoj V', rating: 5, comment: 'വഴുതനങ്ങ, വെണ്ട ഒക്കെ നല്ല തളിർത്തു വന്നു.' },
+      { name: 'Rajendra Prasad', rating: 5, comment: 'जैविक खेती के लिए वरदान है। पूरी तरह शुद्ध।' },
+      { name: 'Murugesan P', rating: 5, comment: 'நெல் பயிருக்கு அருமையான வளர்ச்சி ஊக்கி.' },
+      { name: 'Velmurugan P', rating: 5, comment: 'Tomato plants ku spraying pannen, heavy yield and flowering super.' },
+      { name: 'Dr. Swaminathan', rating: 5, comment: 'Tested on sugarcane and turmeric. Excellent microbial booster.' },
+      { name: 'Vineeth K', rating: 4, comment: 'നല്ല പാക്കിങ്, സേഫ് ഡെലിവറി.' },
+      { name: 'Dinesh Yadav', rating: 5, comment: '5 लीटर कैन बहुत किफायती पड़ा।' },
+      { name: 'Dhanalakshmi S', rating: 5, comment: 'செடி சோர்வில்லாம பசுமையா இருக்கு. AgriEra தயாரிப்பு அருமை!' },
+      { name: 'Aravind K', rating: 4, comment: 'Lid konjam tight ah irundhuchu, aana liquid quality romba super.' },
+      { name: 'Suresh P', rating: 5, comment: 'Authentic fermented smell and very healthy leaf luster.' },
+      { name: 'Biju K', rating: 5, comment: 'ജൈവകൃഷിയിൽ വിശ്വസിച്ച് വാങ്ങാം.' },
+      { name: 'Sanjay Kumar', rating: 5, comment: 'फसलों में नई जान आ गई है।' },
+      { name: 'Kamaraj', rating: 5, comment: 'காய்கறி தோட்டத்துக்கு 5 லிட்டர் வாங்கினேன், ரொம்ப லாபம்.' },
+      { name: 'Gopal R', rating: 5, comment: 'Worth for money. Will order again next month.' },
+      { name: 'Meenakshi K', rating: 5, comment: 'Great boost for flowering and fruit retention.' },
+    ],
+  },
+  {
+    label: 'Humic Acid (5 Litres)',
+    keywords: ['humic acid', 'humic-acid'],
+    reviews: [
+      { name: 'Ramasamy K', rating: 5, comment: 'வேர் வளர்ச்சிக்கு சூப்பர்! மண்ணு நல்லா பொலபொலன்னு ஆயிருச்சு.' },
+      { name: 'Gopi Krishnan', rating: 5, comment: 'Concentration romba thick ah iruku. Yellow leaves problem 10 days la clear aayiduchu.' },
+      { name: 'Anand K', rating: 5, comment: 'Using this for drip irrigation in turmeric. Deep root penetration observed.' },
+      { name: 'Biju Thomas', rating: 5, comment: 'മണ്ണിന്റെ ഫലപുഷ്ടി കൂട്ടാൻ നല്ല പ്രൊഡക്റ്റ് ആണ്.' },
+      { name: 'Sanjay Verma', rating: 5, comment: 'जड़ों की ग्रोथ के लिए एकदम सही है। पौधे हरे-भरे हो गए।' },
+      { name: 'Lakshmi Narayanan', rating: 5, comment: 'மல்லிகை செடிக்கு கொடுத்தேன், நல்லா தளிர் விட்டு பூவெடுக்குது.' },
+      { name: 'Vigneshwaran', rating: 4, comment: 'Result nalla iruku. Packing leak illama panirukanga.' },
+      { name: 'Hariharan', rating: 5, comment: 'Thick black liquid, mixes easily in water for soil drenching.' },
+      { name: 'Madhavan Nair', rating: 5, comment: 'വാഴയുടെ വേരുകൾ നന്നായി വളരുന്നുണ്ട്.' },
+      { name: 'Ramesh Yadav', rating: 5, comment: 'पैकिंग बहुत अच्छी थी और फसलों में चमक आ गई है।' },
+      { name: 'Palanivel S', rating: 5, comment: 'மஞ்சள் மற்றும் கரும்புக்கு கொடுத்து பார்த்தேன், பயிர் தடிமனா வளருது.' },
+      { name: 'Mani Maran', rating: 5, comment: 'Root development asathal. Worth buy from AgriEra.' },
+      { name: 'Arun Kumar R', rating: 5, comment: 'Superb concentration. Lush dark green leaves in chili farm.' },
+      { name: 'Shaji Varghese', rating: 5, comment: '5 ലിറ്റർ കാൻ വളരെ ലാഭകരമാണ്.' },
+      { name: 'Vijay Pratap', rating: 5, comment: 'मिट्टी को उपजाऊ बनाता है। बहुत बढ़िया उत्पाद।' },
+      { name: 'Senthilnathan', rating: 5, comment: 'செடிகளின் இலைகள் கரும்பச்சையா மாறுது. தரம் அருமை.' },
+      { name: 'Karthik Raja', rating: 5, comment: 'Black and thick liquid. Yellowing completely gone.' },
+      { name: 'Siva', rating: 5, comment: 'Much better than local brands. Very satisfied.' },
+      { name: 'Jinto Jose', rating: 4, comment: 'നല്ല റിസൾട്ട് കാണുന്നുണ്ട്.' },
+      { name: 'Rajesh Sharma', rating: 5, comment: 'खेत में बहुत अच्छा असर दिखा।' },
+      { name: 'Kalai Selvi', rating: 5, comment: 'மாடித் தோட்டத்திற்கு கொஞ்சமா ஊத்தினாலே போதும், செடி தளதளன்னு இருக்கு.' },
+      { name: 'Deep Kumar', rating: 5, comment: 'Soil conditioning super ah iruku bro.' },
+      { name: 'Revathi M', rating: 5, comment: 'Great booster for transplanted seedlings.' },
+    ],
+  },
+  {
+    label: 'Neem Oil Natural Pest Repellent (5 Litres)',
+    keywords: ['neem oil', 'neem-oil'],
+    reviews: [
+      { name: 'Palanivel', rating: 5, comment: 'சுத்தமான வேப்ப எண்ணெய். மாவுப்பூச்சிக்கு 2 தடவை தெளிச்சேன், பூச்சி எல்லாம் காலி!' },
+      { name: 'Dinesh Kumar', rating: 5, comment: 'Aphids and whiteflies control panna super. Soap water kooda mix panni spray pannen.' },
+      { name: 'Dr. Anand K', rating: 5, comment: 'Pure cold-pressed neem oil. Very effective against thrips and mealybugs.' },
+      { name: 'Unnikrishnan', rating: 5, comment: 'പാവൽ, പടവലത്തിലെ കീടങ്ങൾ ഒക്കെ പോയി. നല്ല പാക്കിങ്.' },
+      { name: 'Amit Sharma', rating: 5, comment: 'असली नीम का तेल है। सफेद मक्खी और कीड़ों पर बहुत असरदार है।' },
+      { name: 'Kavitha', rating: 5, comment: 'செம்பருத்தி செடியில வெள்ளை பூச்சி 2 நாளில் போயிருச்சு.' },
+      { name: 'Sathish R', rating: 4, comment: 'Must use mild soap/shampoo while mixing. Good cold pressed quality.' },
+      { name: 'Neha Patel', rating: 5, comment: 'Totally natural and safe for my kitchen garden veggies.' },
+      { name: 'Jinto Jose', rating: 5, comment: 'കീടനിയന്ത്രണത്തിന് ഏറ്റവും നല്ലത്.' },
+      { name: 'Rajesh Verma', rating: 5, comment: 'फसलों के लिए एकदम सुरक्षित और प्राकृतिक है।' },
+      { name: 'Muthukumar P', rating: 5, comment: '5 லிட்டர் வாங்குனா விலை ரொம்ப லாபம். தரம் சூப்பர்.' },
+      { name: 'Ganesh Kumar', rating: 5, comment: '2 sprays-la completely cleared. Very economical.' },
+      { name: 'Balaji', rating: 5, comment: 'No harsh chemical smell. Great bio-pesticide for organic farming.' },
+      { name: 'Thomas George', rating: 5, comment: 'നല്ല വേപ്പെണ്ണ, കൃത്യമായ അളവ്.' },
+      { name: 'Vinay Kumar', rating: 5, comment: 'डिलीवरी फास्ट थी, पैकिंग एकदम सही थी।' },
+      { name: 'Shanmugam T', rating: 5, comment: 'மிளகாய் இலை சுருட்டலுக்கு தெளிச்சேன், நல்லா கட்டுப்படுத்திருக்கு.' },
+      { name: 'Murugan', rating: 5, comment: 'Kadai la vanguratha vida rate kammi, quality super.' },
+      { name: 'Natarajan V', rating: 5, comment: 'Consistent thickness and purity. Satisfied.' },
+      { name: 'Suresh Krishnan', rating: 5, comment: 'കീടങ്ങളെ തുരത്താൻ വളരെ നല്ലതാണ്.' },
+      { name: 'Pankaj Patel', rating: 5, comment: 'बढ़िया प्रोडक्ट है भाई।' },
+      { name: 'Revathi M', rating: 5, comment: 'கெமிக்கல் இல்லாத இயற்கை மருந்து.' },
+      { name: 'Ramesh K', rating: 5, comment: 'Best neem oil for vegetable crops.' },
+    ],
+  },
+  {
+    label: 'Fish Amino Acid (5 Litres)',
+    keywords: ['fish amino', 'fish-amino'],
+    reviews: [
+      { name: 'Sokkalingam', rating: 5, comment: 'மீன் அமினோ அமிலம் செம ரிசல்ட். 10 நாள்லயே இலைகள் நல்லா பச்சையா மாறுது.' },
+      { name: 'Pradeep', rating: 5, comment: 'Smell konjam strong ah iruku (original appadi than), aana result vera level bro.' },
+      { name: 'Arjun Reddy', rating: 5, comment: 'Rich in natural nitrogen. Brinjal and okra plants look so healthy.' },
+      { name: 'Mohanan', rating: 5, comment: 'പച്ചക്കറി കൃഷിക്ക് നല്ല തളിർപ്പ് തരുന്നു. 100% ഓർഗാനിക്.' },
+      { name: 'Rameshwar', rating: 5, comment: 'पौधों की ग्रोथ के लिए बहुत ही बढ़िया टॉनिक है। फूल झड़ना कम हो गया।' },
+      { name: 'Meenakshi', rating: 5, comment: 'பூக்கள் உதிராமல் நல்லா காய்கள் பிடிக்குது. தரம் ரொம்ப நல்லா இருக்கு.' },
+      { name: 'Selvamani', rating: 4, comment: 'Quality super. Can packing leak aagala. Permanent result.' },
+      { name: 'Vijay', rating: 5, comment: 'Worth every rupee. Saves so much time vs preparing at home.' },
+      { name: 'Joy Sebastian', rating: 5, comment: 'നല്ല പാക്കിങ്, വേഗത്തിൽ എത്തി.' },
+      { name: 'Ram Avtar', rating: 5, comment: 'नाइट्रोजन की कमी पूरी हो गई।' },
+      { name: 'Divya', rating: 5, comment: 'மாடித் தோட்டத்திற்கு நல்ல வளர்ச்சி ஊக்கி.' },
+      { name: 'Vijay Kumar', rating: 5, comment: '15 days la plant growth difference nalla teriyuthu.' },
+      { name: 'Dr. Rajeshwaran', rating: 5, comment: 'High-grade Fish Amino Acid. Massive boost in flowering.' },
+      { name: 'Soman P', rating: 5, comment: 'വളരെ നല്ല ഉൽപ്പന്നമാണ്.' },
+      { name: 'Sanjay Gupta', rating: 5, comment: 'सब्जियों में बहुत अच्छा असर दिखा।' },
+      { name: 'Kathirvel P', rating: 5, comment: 'நெல், காய்கறி செடிகளுக்கு அருமையான உரம்.' },
+      { name: 'Palani G', rating: 5, comment: 'Greenery and branching super bro.' },
+      { name: 'Kishore', rating: 5, comment: 'Natural smell, pure quality for vegetable crops.' },
+      { name: 'Raju K', rating: 5, comment: 'വീണ്ടും വാങ്ങാൻ ആഗ്രഹിക്കുന്നു.' },
+      { name: 'Deepak Yadav', rating: 5, comment: 'बहुत बढ़िया जैविक खाद है।' },
+      { name: 'Karthiga P', rating: 5, comment: 'இலைகள் நல்லா பெரியதாகவும் பச்சையாகவும் வளருது.' },
+      { name: 'Senthil Vel', rating: 5, comment: '5L can economical ah iruku.' },
+    ],
+  },
+  {
+    label: 'Seaweed Extract Liquid (5 Litres)',
+    keywords: ['seaweed'],
+    reviews: [
+      { name: 'Marimuthu', rating: 5, comment: 'வெயில் காலத்துல செடிகள் வாடாம பச்சையா இருக்கு. பூக்கள் கொத்து கொத்தா வைக்குது.' },
+      { name: 'Vignesh', rating: 5, comment: 'Plants shock resistant ah iruku. Micro nutrients ellam kidaikuthu.' },
+      { name: 'Senthil Nathan', rating: 5, comment: 'Using with Humic acid on banana farm. Bunches are heavy and healthy.' },
+      { name: 'Ragesh', rating: 5, comment: 'ചെടികൾക്ക് നല്ല പച്ചപ്പും വളർച്ചയും ഉണ്ട്.' },
+      { name: 'Manish Tiwari', rating: 5, comment: 'बहुत बढ़िया समुद्री घास का अर्क है। उपज बढ़ गई है।' },
+      { name: 'Kamala', rating: 5, comment: 'ரோஜா செடிகளுக்கு கொடுத்தேன். மொட்டுக்கள் நல்லா பெரிசா பூக்குது.' },
+      { name: 'Prashanth', rating: 4, comment: 'Bottle came well sealed. Noticeable improvement in flowering.' },
+      { name: 'Anitha', rating: 5, comment: 'All-in-one tonic for terrace garden. Leaves became glossy and green.' },
+      { name: 'Shaji', rating: 5, comment: 'ഡെലിവറി സ്പീഡ് ആയിരുന്നു. നല്ല പ്രൊഡക്റ്റ്.' },
+      { name: 'Ram Naresh Yadav', rating: 5, comment: 'फसलों में चमक और मजबूती आई है।' },
+      { name: 'Vadivelu M', rating: 5, comment: 'வறட்சியை தாங்கி செடிகள் பசுமையா வளருது.' },
+      { name: 'Gokul', rating: 5, comment: 'Thakkali kaaigal nalla shine ah varuthu. Good liquid.' },
+      { name: 'Dr. K. Raghavan', rating: 5, comment: 'Top-grade seaweed extract rich in natural plant growth hormones.' },
+      { name: 'Sunny Thomas', rating: 5, comment: 'കൃഷിക്കാർക്ക് വളരെ ഉപകാരപ്രദമാണ്.' },
+      { name: 'Pankaj Sharma', rating: 5, comment: 'किफायती और असरदार जैविक टॉनिक।' },
+      { name: 'Chitra Devi', rating: 5, comment: 'மாடித் தோட்டத்து பூச்செடிகளுக்கு சூப்பர்.' },
+      { name: 'Vignesh Kumar', rating: 5, comment: '5L worth money. Super performance.' },
+      { name: 'Pradeep S', rating: 5, comment: 'Fast absorption through foliar spray. Great results.' },
+      { name: 'Ragesh Chandran', rating: 5, comment: 'മൈക്രോ ന്യൂട്രിയന്റ്സ് നന്നായി കിട്ടുന്നു.' },
+      { name: 'Vikram Verma', rating: 5, comment: 'पौधों में फूल और फल दोनों बढ़े हैं।' },
+      { name: 'Sekar Agri', rating: 5, comment: 'கிளைகள் நிறைய வெச்சு பூக்கள் நல்லா வைக்குது.' },
+      { name: 'Aravind M', rating: 5, comment: 'Highly recommended organic tonic from AgriEra!' },
+    ],
+  },
+];
+
+function findCuratedReviewSet(product: { slug: string; title: string }): CuratedProductReviewSet | undefined {
+  const haystack = `${product.slug} ${product.title}`.toLowerCase();
+  return CURATED_PRODUCT_REVIEWS.find((set) =>
+    set.keywords.some((keyword) => haystack.includes(keyword))
+  );
+}
+
 async function main() {
-  console.log('🇮🇳 Starting Indian Farmer Product Reviews seed...');
+  console.log('🇮🇳 Starting AgriEra PDF Customer Reviews sync...');
 
-  // 1. Ensure all unique Indian farmer accounts exist
-  const reviewerRecords: Array<{ id: string; name: string; location: string; crops: string }> = [];
-
-  for (let i = 0; i < INDIAN_REVIEWERS.length; i++) {
-    const reviewer = INDIAN_REVIEWERS[i];
-    const email = `${slugifyEmailPart(reviewer.name)}.${String(i + 1).padStart(3, '0')}@farmers.agriera.in`;
-
-    const user = await prisma.user.upsert({
-      where: { email },
-      update: {
-        name: reviewer.name,
-        location: reviewer.location,
-        crops: reviewer.crops,
-        status: 'Verified',
-        emailVerified: true,
-      },
-      create: {
-        email,
-        name: reviewer.name,
-        password: '',
-        role: Role.CUSTOMER,
-        phone: null,
-        emailVerified: true,
-        location: reviewer.location,
-        crops: reviewer.crops,
-        status: 'Verified',
-        avatarUrl: null,
-      },
-      select: { id: true, name: true, location: true },
-    });
-
-    reviewerRecords.push({
-      id: user.id,
-      name: reviewer.name,
-      location: reviewer.location,
-      crops: reviewer.crops,
-    });
+  const allowedComments = CURATED_PRODUCT_REVIEWS.flatMap((set) =>
+    set.reviews.map((entry) => entry.comment)
+  );
+  const deleted = await prisma.review.deleteMany({
+    where: { comment: { notIn: allowedComments } },
+  });
+  if (deleted.count > 0) {
+    console.log(`🗑️ Removed ${deleted.count} non-PDF reviews.`);
   }
 
-  console.log(`👥 Ready with ${reviewerRecords.length} verified Indian farmer reviewer profiles.`);
-
-  // 2. Fetch all current products
+  // Fetch all current products
   const products = await prisma.product.findMany({
     orderBy: { createdAt: 'asc' },
     select: { id: true, title: true, slug: true },
@@ -945,7 +1252,6 @@ async function main() {
   let totalInserted = 0;
 
   for (const product of products) {
-    const template = PRODUCT_TEMPLATES[product.slug] || DEFAULT_TEMPLATE;
     const rng = createRng(product.slug);
 
     const existingReviews = await prisma.review.findMany({
@@ -956,84 +1262,74 @@ async function main() {
     const existingUserIds = new Set(existingReviews.map((r) => r.userId));
     const usedComments = new Set(existingReviews.map((r) => r.comment));
 
-    const targetCount = Math.max(template.targetCount, 105);
-    const needed = Math.max(0, targetCount - existingReviews.length);
+    // Seed curated natural human reviews if this product matches one of the curated sets
+    const curatedSet = findCuratedReviewSet(product);
+    if (curatedSet) {
+      const curatedToCreate: Array<{
+        userId: string;
+        productId: string;
+        rating: number;
+        comment: string;
+        createdAt: Date;
+        updatedAt: Date;
+      }> = [];
 
-    if (needed === 0) {
-      const agg = await prisma.review.aggregate({
-        where: { productId: product.id },
-        _avg: { rating: true },
-        _count: { rating: true },
-      });
-      await prisma.product.update({
-        where: { id: product.id },
-        data: {
-          rating: agg._avg.rating ? Number(agg._avg.rating.toFixed(1)) : 0,
-          numReviews: agg._count.rating || 0,
-        },
-      });
-      console.log(`  ✓ [${product.slug}] already has ${existingReviews.length} reviews (avg ${agg._avg.rating?.toFixed(1)}★).`);
-      continue;
-    }
+      for (let cIdx = 0; cIdx < curatedSet.reviews.length; cIdx++) {
+        const entry = curatedSet.reviews[cIdx];
+        if (usedComments.has(entry.comment)) continue;
 
-    const availableReviewers = shuffle(
-      reviewerRecords.filter((r) => !existingUserIds.has(r.id)),
-      rng
-    );
+        const curatedEmail = `curated.${slugifyEmailPart(curatedSet.label)}.${slugifyEmailPart(entry.name)}.${String(cIdx + 1).padStart(2, '0')}@farmers.agriera.in`;
+        const curatedUser = await prisma.user.upsert({
+          where: { email: curatedEmail },
+          update: {
+            name: entry.name,
+            status: 'Verified',
+            emailVerified: true,
+          },
+          create: {
+            email: curatedEmail,
+            name: entry.name,
+            password: '',
+            role: Role.CUSTOMER,
+            phone: null,
+            emailVerified: true,
+            location: 'India',
+            crops: 'Organic Farming',
+            status: 'Verified',
+            avatarUrl: null,
+          },
+          select: { id: true },
+        });
 
-    if (availableReviewers.length < needed) {
-      throw new Error(
-        `Not enough unique Indian reviewers (${availableReviewers.length}) to reach ${targetCount} reviews on '${product.slug}'.`
-      );
-    }
+        if (existingUserIds.has(curatedUser.id)) continue;
 
-    const toCreate: Array<{
-      userId: string;
-      productId: string;
-      rating: number;
-      comment: string;
-      createdAt: Date;
-      updatedAt: Date;
-    }> = [];
+        const daysAgo = 1 + Math.floor(rng() * 60);
+        const minutesOffset = Math.floor(rng() * 1440);
+        const createdAt = new Date(nowMs - daysAgo * oneDayMs - minutesOffset * 60 * 1000);
 
-    for (let idx = 0; idx < needed; idx++) {
-      const reviewer = availableReviewers[idx];
-      const rating = pickRating(rng);
-
-      let comment = '';
-      for (let attempt = 0; attempt < 25; attempt++) {
-        const candidate = buildReviewComment(template, reviewer, rating, rng, idx + attempt * 7);
-        if (!usedComments.has(candidate)) {
-          comment = candidate;
-          usedComments.add(candidate);
-          break;
-        }
+        curatedToCreate.push({
+          userId: curatedUser.id,
+          productId: product.id,
+          rating: entry.rating,
+          comment: entry.comment,
+          createdAt,
+          updatedAt: createdAt,
+        });
+        existingUserIds.add(curatedUser.id);
+        usedComments.add(entry.comment);
       }
-      if (!comment) {
-        comment = `${buildReviewComment(template, reviewer, rating, rng, idx)} (${reviewer.location.split(',')[0].trim()} farmer review)`;
-        usedComments.add(comment);
+
+      if (curatedToCreate.length > 0) {
+        await prisma.review.createMany({
+          data: curatedToCreate,
+          skipDuplicates: true,
+        });
+        totalInserted += curatedToCreate.length;
+        console.log(
+          `  💬 [${product.slug}] -> Added ${curatedToCreate.length} PDF reviews (${curatedSet.label}).`
+        );
       }
-
-      // Spread review timestamps naturally across the past 1 to 150 days (never in the future)
-      const daysAgo = 1 + Math.floor(rng() * 149);
-      const minutesOffset = Math.floor(rng() * 1440);
-      const createdAt = new Date(nowMs - daysAgo * oneDayMs - minutesOffset * 60 * 1000);
-
-      toCreate.push({
-        userId: reviewer.id,
-        productId: product.id,
-        rating,
-        comment,
-        createdAt,
-        updatedAt: createdAt,
-      });
     }
-
-    await prisma.review.createMany({
-      data: toCreate,
-      skipDuplicates: true,
-    });
-    totalInserted += toCreate.length;
 
     const aggregations = await prisma.review.aggregate({
       where: { productId: product.id },
@@ -1053,12 +1349,12 @@ async function main() {
     });
 
     console.log(
-      `  ⭐ [${product.slug}] -> Added ${toCreate.length} reviews | Total: ${totalReviews} | Avg Rating: ${avgRating}★`
+      `  ⭐ [${product.slug}] -> Total: ${totalReviews} | Avg Rating: ${avgRating}★`
     );
   }
 
   const grandTotalReviews = await prisma.review.count();
-  console.log(`\n🎉 Completed! Inserted ${totalInserted} new Indian reviews. Total reviews in DB: ${grandTotalReviews}.`);
+  console.log(`\n🎉 Completed! Inserted ${totalInserted} new PDF reviews. Total reviews in DB: ${grandTotalReviews}.`);
 }
 
 main()
