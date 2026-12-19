@@ -25,6 +25,18 @@ const safeHmacMatch = (payload: Buffer | string, signature: string, secret: stri
   return received.length === expected.length && crypto.timingSafeEqual(expected, received);
 };
 
+const resolveRazorpayMethodDetail = (paymentEntity: any): string | undefined => {
+  const method = typeof paymentEntity?.method === 'string' ? paymentEntity.method.toLowerCase() : '';
+  if (!method) return undefined;
+  if (method === 'card') {
+    const cardType = typeof paymentEntity?.card?.type === 'string' ? paymentEntity.card.type.toLowerCase() : '';
+    if (cardType === 'debit') return 'debit_card';
+    if (cardType === 'credit') return 'credit_card';
+    return 'card';
+  }
+  return method;
+};
+
 export class PaymentService {
   private razorpay: Razorpay | null = null;
   private isConfigured = false;
@@ -83,15 +95,34 @@ export class PaymentService {
     }
 
     let methodDetail = data.methodDetail;
-    if (!methodDetail && this.razorpay) {
+    if (this.razorpay) {
+      let paymentDetails: any;
       try {
-        const paymentDetails = await this.razorpay.payments.fetch(data.razorpayPaymentId);
-        if (typeof paymentDetails?.method === 'string' && paymentDetails.method) {
-          methodDetail = paymentDetails.method.toLowerCase();
-        }
-      } catch {
-        // Non-blocking: fall back to generic RAZORPAY method if fetch fails in test/offline environments.
+        paymentDetails = await this.razorpay.payments.fetch(data.razorpayPaymentId);
+      } catch (err: any) {
+        console.error('Razorpay payment fetch failed:', err?.error?.description || err?.message || err);
+        throw new AppError('Unable to verify payment status with Razorpay. Please try again.', 502);
       }
+
+      if (paymentDetails?.order_id && paymentDetails.order_id !== data.razorpayOrderId) {
+        await this.markFailed(order.id);
+        throw new AppError('Razorpay payment order mismatch.', 400);
+      }
+      if (paymentDetails?.currency && String(paymentDetails.currency).toUpperCase() !== 'INR') {
+        await this.markFailed(order.id);
+        throw new AppError('Invalid payment currency.', 400);
+      }
+      const expectedPaise = Math.round(order.totalPrice * 100);
+      if (typeof paymentDetails?.amount === 'number' && paymentDetails.amount !== expectedPaise) {
+        await this.markFailed(order.id);
+        throw new AppError('Payment amount does not match the order total.', 400);
+      }
+      if (paymentDetails?.status !== 'captured') {
+        await this.markFailed(order.id);
+        throw new AppError(`Payment is not captured (status: ${paymentDetails?.status || 'unknown'}).`, 400);
+      }
+
+      methodDetail = methodDetail || resolveRazorpayMethodDetail(paymentDetails);
     }
 
     return this.finalizePayment({
@@ -111,11 +142,21 @@ export class PaymentService {
     try { event = JSON.parse(rawBody.toString('utf8')); } catch { throw new AppError('Invalid webhook payload', 400); }
     const entity = event?.payload?.payment?.entity;
     if (!entity?.order_id) return { processed: false };
-    const payment = await prisma.payment.findFirst({ where: { razorpayOrderId: entity.order_id } });
+    const payment = await prisma.payment.findFirst({
+      where: { razorpayOrderId: entity.order_id },
+      include: { order: true },
+    });
     if (!payment) return { processed: false };
 
     if (event.event === 'payment.captured') {
-      const methodDetail = typeof entity.method === 'string' ? entity.method.toLowerCase() : undefined;
+      const expectedPaise = Math.round(payment.order.totalPrice * 100);
+      if (
+        (entity.currency && String(entity.currency).toUpperCase() !== 'INR') ||
+        (typeof entity.amount === 'number' && entity.amount !== expectedPaise)
+      ) {
+        return { processed: false };
+      }
+      const methodDetail = resolveRazorpayMethodDetail(entity);
       await this.finalizePayment({
         orderId: payment.orderId,
         razorpayOrderId: entity.order_id,

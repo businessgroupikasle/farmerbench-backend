@@ -18,6 +18,7 @@
     "db:seed:reviews": "tsx prisma/seed-reviews.ts",
     "db:seed:catalog": "tsx prisma/seed-catalog.ts",
     "db:seed:heroes": "tsx prisma/seed-hero-banners.ts",
+    "db:seed:shop-categories": "tsx prisma/seed-shop-categories.ts",
     "db:studio": "prisma studio",
     "db:up": "docker compose up -d postgres",
     "db:down": "docker compose stop postgres",

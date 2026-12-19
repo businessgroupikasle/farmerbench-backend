@@ -418,3 +418,14 @@ export interface BlogCategory {
   name: string;
   count: number;
 }
+
+export interface ShopCategory {
+  id: string;
+  name: string;
+  imageUrl: string;
+  redirectUrl: string;
+  displayOrder: number;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}

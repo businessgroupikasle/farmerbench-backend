@@ -894,6 +894,7 @@ interface CuratedReview {
 interface CuratedProductReviewSet {
   label: string;
   keywords: string[];
+  displayCount: number;
   reviews: CuratedReview[];
 }
 
@@ -901,6 +902,7 @@ const CURATED_PRODUCT_REVIEWS: CuratedProductReviewSet[] = [
   {
     label: 'Bio Potash',
     keywords: ['bio potash', 'bio-potash'],
+    displayCount: 18,
     reviews: [
       { name: 'Murugesan K', rating: 5, comment: 'வாழை தோப்புக்கு போட்டேன், குலை நல்லா திரட்சியா, எடையா வந்திருக்கு. சூப்பர் தரம்!' },
       { name: 'Senthil Nathan', rating: 5, comment: 'Bio Potash semma result bro. Banana bunch weight nalla improve aagiruku. Worth every rupee.' },
@@ -930,6 +932,7 @@ const CURATED_PRODUCT_REVIEWS: CuratedProductReviewSet[] = [
   {
     label: 'Neem Seed Powder',
     keywords: ['neem seed powder', 'neem-seed-powder', 'neem cake'],
+    displayCount: 14,
     reviews: [
       { name: 'Shanmugam P', rating: 5, comment: 'வேப்பம் புண்ணாக்கு நல்ல சுத்தமா இருக்கு. வேர் புழு தொல்லை சுத்தமா இல்லை.' },
       { name: 'Aravind S', rating: 5, comment: 'Original neem cake smell! Soil nematodes control panna super ah iruku.' },
@@ -959,6 +962,7 @@ const CURATED_PRODUCT_REVIEWS: CuratedProductReviewSet[] = [
   {
     label: 'NPK Organic Fertilizer',
     keywords: ['npk'],
+    displayCount: 23,
     reviews: [
       { name: 'Natarajan V', rating: 5, comment: 'நெல் வயலுக்கு போட்டேன். பயிர் நல்லா பச்சையா, செழிப்பா வளர்ந்திருக்கு.' },
       { name: 'Pradeep S', rating: 5, comment: 'Balanced nutrition bro. Paddy and vegetables rendukume semma growth.' },
@@ -988,6 +992,7 @@ const CURATED_PRODUCT_REVIEWS: CuratedProductReviewSet[] = [
   {
     label: 'Galagon RPW — Red Palm Weevil Trap',
     keywords: ['galagon rpw', 'galagon-rpw', 'red palm weevil'],
+    displayCount: 11,
     reviews: [
       { name: 'Thangavelu M', rating: 5, comment: 'தென்னந்தோப்புல வச்ச ஒரே வாரத்துல 15 சிவப்பு கூன்வண்டு மாட்டுச்சு. செம ரிசல்ட்!' },
       { name: 'Saravanan R', rating: 5, comment: 'Coconut farm-ku must buy trap bro. Red palm weevil control 100% work aaguthu.' },
@@ -1017,6 +1022,7 @@ const CURATED_PRODUCT_REVIEWS: CuratedProductReviewSet[] = [
   {
     label: 'Galagon RB — Rhinoceros Beetle Trap',
     keywords: ['galagon rb', 'galagon-rb', 'rhinoceros beetle'],
+    displayCount: 16,
     reviews: [
       { name: 'Chinnasamy', rating: 5, comment: 'காண்டாமிருக வண்டு தொல்லைக்கு இதான் அருமையான தீர்வு. குருத்து சேதம் நின்னுடுச்சு.' },
       { name: 'Siva Sankar', rating: 5, comment: 'Rhinoceros beetle problem clear aagiruchu. Very effective pheromone lure.' },
@@ -1046,6 +1052,7 @@ const CURATED_PRODUCT_REVIEWS: CuratedProductReviewSet[] = [
   {
     label: 'Poochi Viratti Pest Repellent',
     keywords: ['poochi viratti', 'poochi-viratti'],
+    displayCount: 21,
     reviews: [
       { name: 'Anbarasan K', rating: 5, comment: 'இயற்கை பூச்சி விரட்டி ரொம்ப நல்லா வேலை செய்யுது. மிளகாய் செடி இலை சுருட்டல் சரியாச்சு.' },
       { name: 'Kathiravan', rating: 5, comment: 'Chemical illama pest control panna best liquid bro. 2 sprays-la ellam clear.' },
@@ -1075,6 +1082,7 @@ const CURATED_PRODUCT_REVIEWS: CuratedProductReviewSet[] = [
   {
     label: 'Panchagavya Liquid (5 Litres)',
     keywords: ['panchagavya'],
+    displayCount: 19,
     reviews: [
       { name: 'Muthu Selvam', rating: 5, comment: 'Super product bro.. milagai thotathuku spray pannen, nalla pookal vara aarambichiduchu.' },
       { name: 'Karthikeyan R', rating: 5, comment: 'நல்ல தரம். பஞ்சகாவியம் வாசனை நல்லா ஒரிஜினலா இருக்கு. காய்ப்பு நல்லா கூடிருக்கு.' },
@@ -1104,6 +1112,7 @@ const CURATED_PRODUCT_REVIEWS: CuratedProductReviewSet[] = [
   {
     label: 'Humic Acid (5 Litres)',
     keywords: ['humic acid', 'humic-acid'],
+    displayCount: 13,
     reviews: [
       { name: 'Ramasamy K', rating: 5, comment: 'வேர் வளர்ச்சிக்கு சூப்பர்! மண்ணு நல்லா பொலபொலன்னு ஆயிருச்சு.' },
       { name: 'Gopi Krishnan', rating: 5, comment: 'Concentration romba thick ah iruku. Yellow leaves problem 10 days la clear aayiduchu.' },
@@ -1133,6 +1142,7 @@ const CURATED_PRODUCT_REVIEWS: CuratedProductReviewSet[] = [
   {
     label: 'Neem Oil Natural Pest Repellent (5 Litres)',
     keywords: ['neem oil', 'neem-oil'],
+    displayCount: 17,
     reviews: [
       { name: 'Palanivel', rating: 5, comment: 'சுத்தமான வேப்ப எண்ணெய். மாவுப்பூச்சிக்கு 2 தடவை தெளிச்சேன், பூச்சி எல்லாம் காலி!' },
       { name: 'Dinesh Kumar', rating: 5, comment: 'Aphids and whiteflies control panna super. Soap water kooda mix panni spray pannen.' },
@@ -1161,6 +1171,7 @@ const CURATED_PRODUCT_REVIEWS: CuratedProductReviewSet[] = [
   {
     label: 'Fish Amino Acid (5 Litres)',
     keywords: ['fish amino', 'fish-amino'],
+    displayCount: 15,
     reviews: [
       { name: 'Sokkalingam', rating: 5, comment: 'மீன் அமினோ அமிலம் செம ரிசல்ட். 10 நாள்லயே இலைகள் நல்லா பச்சையா மாறுது.' },
       { name: 'Pradeep', rating: 5, comment: 'Smell konjam strong ah iruku (original appadi than), aana result vera level bro.' },
@@ -1189,6 +1200,7 @@ const CURATED_PRODUCT_REVIEWS: CuratedProductReviewSet[] = [
   {
     label: 'Seaweed Extract Liquid (5 Litres)',
     keywords: ['seaweed'],
+    displayCount: 22,
     reviews: [
       { name: 'Marimuthu', rating: 5, comment: 'வெயில் காலத்துல செடிகள் வாடாம பச்சையா இருக்கு. பூக்கள் கொத்து கொத்தா வைக்குது.' },
       { name: 'Vignesh', rating: 5, comment: 'Plants shock resistant ah iruku. Micro nutrients ellam kidaikuthu.' },
@@ -1227,7 +1239,7 @@ async function main() {
   console.log('🇮🇳 Starting AgriEra PDF Customer Reviews sync...');
 
   const allowedComments = CURATED_PRODUCT_REVIEWS.flatMap((set) =>
-    set.reviews.map((entry) => entry.comment)
+    set.reviews.slice(0, set.displayCount).map((entry) => entry.comment)
   );
   const deleted = await prisma.review.deleteMany({
     where: { comment: { notIn: allowedComments } },
@@ -1274,8 +1286,9 @@ async function main() {
         updatedAt: Date;
       }> = [];
 
-      for (let cIdx = 0; cIdx < curatedSet.reviews.length; cIdx++) {
-        const entry = curatedSet.reviews[cIdx];
+      const activeReviews = curatedSet.reviews.slice(0, curatedSet.displayCount);
+      for (let cIdx = 0; cIdx < activeReviews.length; cIdx++) {
+        const entry = activeReviews[cIdx];
         if (usedComments.has(entry.comment)) continue;
 
         const curatedEmail = `curated.${slugifyEmailPart(curatedSet.label)}.${slugifyEmailPart(entry.name)}.${String(cIdx + 1).padStart(2, '0')}@farmers.agriera.in`;

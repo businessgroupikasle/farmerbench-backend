@@ -15,20 +15,8 @@ import { syncCustomerPhone } from '../utils/customerPhone';
 const SUPPORTED_CHECKOUT_PAYMENT_METHODS: ReadonlyArray<CreateOrderInput['paymentMethod']> = ['RAZORPAY'];
 
 export class OrderService {
-  /** Business-abuse guards: open COD orders per customer and per-customer coupon reuse. */
+  /** Business-abuse guards: per-customer coupon reuse. */
   private async enforceOrderLimits(userId: string, input: CreateOrderInput) {
-    if (input.paymentMethod === 'CASH_ON_DELIVERY' && env.MAX_OPEN_COD_ORDERS > 0) {
-      const openCodOrders = await prisma.order.count({
-        where: { userId, paymentMethod: 'CASH_ON_DELIVERY', orderStatus: { in: ['PENDING', 'PROCESSING'] } },
-      });
-      if (openCodOrders >= env.MAX_OPEN_COD_ORDERS) {
-        throw new AppError(
-          'You have too many open Cash on Delivery orders. Please wait for existing orders to be delivered, pay online, or contact support.',
-          429
-        );
-      }
-    }
-
     if (input.couponCode && env.COUPON_MAX_USES_PER_USER > 0) {
       const previousUses = await prisma.order.count({
         where: { userId, couponCode: input.couponCode.trim().toUpperCase(), couponRedeemed: true },
@@ -265,6 +253,10 @@ export class OrderService {
 
     if (order.paymentMethod === 'RAZORPAY' && input.paymentStatus === 'PAID') {
       throw new AppError('Razorpay orders can only be marked paid by verified payment processing', 400);
+    }
+
+    if ((input.orderStatus === 'SHIPPED' || input.orderStatus === 'DELIVERED') && order.paymentStatus !== 'PAID') {
+      throw new AppError('Unpaid orders cannot be marked as shipped or delivered.', 400);
     }
 
     return orderRepository.updateStatus(orderId, input.orderStatus, input.paymentStatus);
