@@ -15,6 +15,7 @@ export const ALLOWED_UPLOAD_FOLDERS: Record<string, string> = {
   'products': 'products',
   'categories': 'categories',
   'shop_by_categories': 'shop_by_categories',
+  'promotional_showcase': 'promotional_showcase',
   'banners': 'banners',
   'avatars': 'avatars',
   'blogs/featured': 'blogs/featured',

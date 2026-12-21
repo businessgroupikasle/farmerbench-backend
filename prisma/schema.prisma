@@ -119,6 +119,7 @@ model Category {
   sortOrder   Int       @default(0)
   subcategories Subcategory[]
   products    Product[]
+  promotionalBanners PromotionalBanner[]
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
@@ -172,6 +173,7 @@ model Product {
   orderItems    OrderItem[]
   reviews       Review[]
   bulkEnquiries BulkEnquiry[]
+  promotionalBanners PromotionalBanner[]
   createdAt     DateTime    @default(now())
   updatedAt     DateTime    @updatedAt
 
@@ -512,10 +514,60 @@ model AgronomyExpert {
   @@index([isActive])
 }
 model StoreSettings {
-  id                    String   @id @default("store")
-  standardShippingFee   Float    @default(80)
-  freeShippingThreshold Float    @default(5000)
+  id                          String    @id @default("store")
+  standardShippingFee         Float     @default(80)
+  freeShippingThreshold       Float     @default(5000)
   shippingPolicyEffectiveDate DateTime?
   returnPolicyEffectiveDate   DateTime?
-  updatedAt             DateTime @updatedAt
+  maintenanceMode             Boolean   @default(false)
+  maintenanceMessage          String    @default("We are currently upgrading our warehouse systems. Back shortly!")
+  storeName                   String    @default("AgriEra Agricultural Commerce & Services")
+  businessHours               String    @default("Mon - Sat: 8:00 AM - 8:00 PM IST")
+  supportEmail                String    @default("support@agriera.in")
+  updatedAt                   DateTime  @updatedAt
+}
+
+enum PromotionalRedirectType {
+  PRODUCT
+  CATEGORY
+  CUSTOM_URL
+  NONE
+}
+
+model PromotionalBanner {
+  id             String                  @id @default(uuid())
+  bannerName     String                  @map("banner_name")
+  imageUrl       String                  @map("image_url")
+  mobileImageUrl String?                 @map("mobile_image_url")
+  redirectType   PromotionalRedirectType @default(NONE) @map("redirect_type")
+  redirectUrl    String?                 @map("redirect_url")
+  productId      String?                 @map("product_id")
+  product        Product?                @relation(fields: [productId], references: [id], onDelete: SetNull)
+  categoryId     String?                 @map("category_id")
+  category       Category?               @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  altText        String                  @map("alt_text")
+  displayOrder   Int                     @default(1) @map("display_order")
+  isActive       Boolean                 @default(true) @map("is_active")
+  startAt        DateTime?               @map("start_at")
+  endAt          DateTime?               @map("end_at")
+  createdAt      DateTime                @default(now()) @map("created_at")
+  updatedAt      DateTime                @updatedAt @map("updated_at")
+
+  @@map("promotional_banners")
+  @@index([isActive, displayOrder])
+  @@index([startAt, endAt])
+}
+
+model PromotionalShowcaseSettings {
+  id                String   @id @default("default")
+  isVisible         Boolean  @default(true) @map("is_visible")
+  heading           String   @default("Discover AgriEra")
+  subtitle          String   @default("Find your farm essentials")
+  exploreAllText    String   @default("Explore All") @map("explore_all_text")
+  exploreAllUrl     String   @default("/products") @map("explore_all_url")
+  autoSlideEnabled  Boolean  @default(true) @map("auto_slide_enabled")
+  autoSlideInterval Int      @default(5000) @map("auto_slide_interval")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  @@map("promotional_showcase_settings")
 }

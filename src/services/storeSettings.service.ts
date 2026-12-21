@@ -17,6 +17,11 @@ export const storeSettingsService = {
     freeShippingThreshold: number;
     shippingPolicyEffectiveDate?: string | null;
     returnPolicyEffectiveDate?: string | null;
+    maintenanceMode?: boolean;
+    maintenanceMessage?: string;
+    storeName?: string;
+    businessHours?: string;
+    supportEmail?: string;
   }) {
     const standardShippingFee = Number(input.standardShippingFee);
     const freeShippingThreshold = Number(input.freeShippingThreshold);
@@ -35,10 +40,17 @@ export const storeSettingsService = {
       shippingPolicyEffectiveDate: parseDate(input.shippingPolicyEffectiveDate, 'Shipping policy effective date'),
       returnPolicyEffectiveDate: parseDate(input.returnPolicyEffectiveDate, 'Return policy effective date'),
     };
+    const maintenanceFields = {
+      ...(input.maintenanceMode !== undefined ? { maintenanceMode: Boolean(input.maintenanceMode) } : {}),
+      ...(input.maintenanceMessage !== undefined ? { maintenanceMessage: input.maintenanceMessage } : {}),
+      ...(input.storeName !== undefined ? { storeName: input.storeName } : {}),
+      ...(input.businessHours !== undefined ? { businessHours: input.businessHours } : {}),
+      ...(input.supportEmail !== undefined ? { supportEmail: input.supportEmail } : {}),
+    };
     return prisma.storeSettings.upsert({
       where: { id: 'store' },
-      update: { standardShippingFee, freeShippingThreshold, ...dates },
-      create: { id: 'store', standardShippingFee, freeShippingThreshold, ...dates },
+      update: { standardShippingFee, freeShippingThreshold, ...dates, ...maintenanceFields },
+      create: { id: 'store', standardShippingFee, freeShippingThreshold, ...dates, ...maintenanceFields },
     });
   },
 };

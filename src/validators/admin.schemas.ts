@@ -88,6 +88,11 @@ export const StoreSettingsSchema = z.object({
   freeShippingThreshold: z.coerce.number().min(0).max(100_000_000),
   shippingPolicyEffectiveDate: z.string().max(40).optional().nullable(),
   returnPolicyEffectiveDate: z.string().max(40).optional().nullable(),
+  maintenanceMode: z.boolean().optional(),
+  maintenanceMessage: z.string().trim().max(500).optional(),
+  storeName: z.string().trim().max(200).optional(),
+  businessHours: z.string().trim().max(150).optional(),
+  supportEmail: z.string().trim().max(150).optional(),
 });
 
 export const CreateExpertSchema = z.object({
