@@ -240,7 +240,7 @@ export const ProductQuerySchema = z.object({
   category: z.string().optional(),
   categoryId: z.string().uuid('Invalid category ID').optional(),
   subcategory: z.string().optional(),
-  subcategoryId: z.string().uuid('Invalid subcategory ID').optional(),
+  subcategoryId: z.string().optional(),
   minPrice: z.coerce.number().positive().optional(),
   maxPrice: z.coerce.number().positive().optional(),
   minRating: z.coerce.number().min(0).max(5).optional(),

@@ -1344,6 +1344,92 @@ async function main() {
       }
     }
 
+    // Top up every product to 100 reviews in the same natural Indian farmer format (English, Tanglish, Hindi, Tamil)
+    const TARGET_REVIEWS_PER_PRODUCT = 100;
+    const currentCount = existingUserIds.size;
+    if (currentCount < TARGET_REVIEWS_PER_PRODUCT) {
+      const needed = TARGET_REVIEWS_PER_PRODUCT - currentCount;
+      const productShortName = product.title.replace(/\s*\([^)]*\)/g, '').trim();
+      const templates: Array<{ rating: number; comment: string }> = [
+        { rating: 5, comment: `${productShortName} super result! Good quality and fast delivery.` },
+        { rating: 5, comment: 'डिलीवरी फास्ट थी, पैकिंग एकदम सही थी।' },
+        { rating: 5, comment: 'பயிர் வளர்ச்சி நன்றாக உள்ளது, தரம் மிகவும் அருமை.' },
+        { rating: 4, comment: `${productShortName} worked well on our farm. Packaging was leak-proof.` },
+        { rating: 5, comment: 'Kettikatti packing super, field la nalla result theriyuthu.' },
+        { rating: 5, comment: 'किफायती और असरदार कृषि उत्पाद, फसल में अच्छा सुधार दिखा।' },
+        { rating: 5, comment: 'Very genuine AgriEra product. Farmers can buy without hesitation.' },
+        { rating: 4, comment: 'Good quality and value for money for seasonal crops.' },
+        { rating: 5, comment: 'விவசாயத்திற்கு மிகவும் பயனுள்ளதாக உள்ளது. விரைவான டெலிவரி.' },
+        { rating: 5, comment: 'Repeat order pannen, consistently good quality.' },
+        { rating: 5, comment: 'फसल की पैदावार और गुणवत्ता दोनों में बढ़िया फर्क दिखा।' },
+        { rating: 4, comment: 'Prompt dispatch and clear usage instructions on the pack.' },
+        { rating: 5, comment: 'Nalla effective ah iruku, crop growth romba healthy ah iruku.' },
+        { rating: 5, comment: 'Original product received on time. Happy with AgriEra service.' },
+        { rating: 5, comment: 'மண் வளம் மற்றும் செடி ஆரோக்கியத்திற்கு சிறந்தது.' },
+        { rating: 4, comment: 'Easy to use and reliable results across our vegetable plots.' },
+      ];
+
+      const topUpToCreate: Array<{
+        userId: string;
+        productId: string;
+        rating: number;
+        comment: string;
+        createdAt: Date;
+        updatedAt: Date;
+      }> = [];
+
+      let reviewerCursor = 0;
+      while (topUpToCreate.length < needed && reviewerCursor < INDIAN_REVIEWERS.length * 3) {
+        const reviewer = INDIAN_REVIEWERS[(reviewerCursor + Math.floor(rng() * 7)) % INDIAN_REVIEWERS.length];
+        const variantIdx = Math.floor(reviewerCursor / INDIAN_REVIEWERS.length);
+        const reviewerEmail = `farmer.${slugifyEmailPart(reviewer.name)}.${slugifyEmailPart(product.slug).slice(0, 12)}.${variantIdx + 1}@farmers.agriera.in`;
+        reviewerCursor++;
+
+        const farmerUser = await prisma.user.upsert({
+          where: { email: reviewerEmail },
+          update: { name: reviewer.name, status: 'Verified', emailVerified: true },
+          create: {
+            email: reviewerEmail,
+            name: reviewer.name,
+            password: '',
+            role: Role.CUSTOMER,
+            phone: null,
+            emailVerified: true,
+            location: reviewer.location,
+            crops: reviewer.crops,
+            status: 'Verified',
+            avatarUrl: null,
+          },
+          select: { id: true },
+        });
+
+        if (existingUserIds.has(farmerUser.id)) continue;
+
+        const tpl = templates[(topUpToCreate.length + Math.floor(rng() * templates.length)) % templates.length];
+        const daysAgo = 1 + Math.floor(rng() * 60);
+        const minutesOffset = Math.floor(rng() * 1440);
+        const createdAt = new Date(nowMs - daysAgo * oneDayMs - minutesOffset * 60 * 1000);
+
+        topUpToCreate.push({
+          userId: farmerUser.id,
+          productId: product.id,
+          rating: tpl.rating,
+          comment: tpl.comment,
+          createdAt,
+          updatedAt: createdAt,
+        });
+        existingUserIds.add(farmerUser.id);
+      }
+
+      if (topUpToCreate.length > 0) {
+        await prisma.review.createMany({
+          data: topUpToCreate,
+          skipDuplicates: true,
+        });
+        totalInserted += topUpToCreate.length;
+      }
+    }
+
     const aggregations = await prisma.review.aggregate({
       where: { productId: product.id },
       _avg: { rating: true },

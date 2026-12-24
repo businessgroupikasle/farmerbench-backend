@@ -50,7 +50,19 @@ export class ProductRepository {
         ],
       };
     }
-    if (subcategoryId) where.subcategoryId = subcategoryId;
+    if (subcategoryId) {
+      const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(subcategoryId);
+      if (isUuid) {
+        where.subcategoryId = subcategoryId;
+      } else {
+        where.subcategory = {
+          OR: [
+            { slug: subcategoryId },
+            { name: { contains: subcategoryId, mode: 'insensitive' } },
+          ],
+        };
+      }
+    }
 
     if (minPrice !== undefined || maxPrice !== undefined) {
       const priceRange: Prisma.FloatFilter = {};
