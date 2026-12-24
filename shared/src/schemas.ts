@@ -187,7 +187,7 @@ export const UpdateSubcategorySchema = CreateSubcategorySchema.partial();
 export const HeroPageSchema = z.enum(['HOME', 'ABOUT', 'SERVICES', 'PRODUCTS']);
 export const CreateHeroBannerSchema = z.object({
   page: HeroPageSchema,
-  title: z.string().min(1),
+  title: z.string().optional().default(''),
   highlightedText: z.string().optional().nullable(),
   eyebrow: z.string().optional().nullable(),
   description: z.string().optional().nullable(),
