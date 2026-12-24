@@ -3134,16 +3134,22 @@ async function main() {
   const oneDayMs = 24 * 60 * 60 * 1000;
   let totalInserted = 0;
 
-  for (const product of products) {
+  // Deterministic varied review counts (104-141) and mixed average ratings (4.6-5.0)
+  const VARIED_COUNTS = [104, 115, 132, 108, 127, 119, 138, 112, 124, 135, 141];
+  const VARIED_AVG_RATINGS = [4.7, 4.9, 4.6, 5.0, 4.8, 4.9, 4.7, 5.0, 4.6, 4.8, 4.9];
+
+  for (let productIdx = 0; productIdx < products.length; productIdx++) {
+    const product = products[productIdx];
     const rng = createRng(product.slug);
 
     const existingReviews = await prisma.review.findMany({
       where: { productId: product.id },
-      select: { userId: true, comment: true },
+      select: { userId: true, comment: true, rating: true },
     });
 
     const existingUserIds = new Set(existingReviews.map((r) => r.userId));
     const usedComments = new Set(existingReviews.map((r) => r.comment));
+    let existingRatingSum = existingReviews.reduce((sum, r) => sum + r.rating, 0);
 
     // Seed curated natural human reviews if this product matches one of the curated sets
     const curatedSet = findCuratedReviewSet(product);
@@ -3206,6 +3212,7 @@ async function main() {
         });
         existingUserIds.add(curatedUser.id);
         usedComments.add(entry.comment);
+        existingRatingSum += entry.rating;
       }
 
       if (curatedToCreate.length > 0) {
@@ -3220,81 +3227,52 @@ async function main() {
       }
     }
 
-    // Top up every product to 100 reviews in the same natural Indian farmer format (English, Tanglish, Hindi, Tamil)
-    const TARGET_REVIEWS_PER_PRODUCT = 100;
+    // Top up every product to a varied count (104-141) with mixed ratings (4.6-5.0)
+    const targetCount =
+      productIdx < VARIED_COUNTS.length
+        ? VARIED_COUNTS[productIdx]
+        : 104 + Math.floor(rng() * 38);
+    const targetAvg =
+      productIdx < VARIED_AVG_RATINGS.length
+        ? VARIED_AVG_RATINGS[productIdx]
+        : Number((4.6 + Math.floor(rng() * 5) * 0.1).toFixed(1));
     const currentCount = existingUserIds.size;
-    if (currentCount < TARGET_REVIEWS_PER_PRODUCT) {
-      const needed = TARGET_REVIEWS_PER_PRODUCT - currentCount;
+    if (currentCount < targetCount) {
+      const needed = targetCount - currentCount;
+      const desiredTotalSum = Math.round(targetAvg * targetCount);
+      const neededSum = desiredTotalSum - existingRatingSum;
+      const numFives = Math.max(0, Math.min(needed, neededSum - 4 * needed));
+
+      const ratingPool: number[] = Array.from({ length: needed }, (_, idx) =>
+        idx < numFives ? 5 : 4,
+      );
+      for (let i = ratingPool.length - 1; i > 0; i--) {
+        const j = Math.floor(rng() * (i + 1));
+        [ratingPool[i], ratingPool[j]] = [ratingPool[j], ratingPool[i]];
+      }
+
       const productShortName = product.title
         .replace(/\s*\([^)]*\)/g, "")
         .trim();
-      const templates: Array<{ rating: number; comment: string }> = [
-        {
-          rating: 5,
-          comment: `${productShortName} super result! Good quality and fast delivery.`,
-        },
-        { rating: 5, comment: "डिलीवरी फास्ट थी, पैकिंग एकदम सही थी।" },
-        {
-          rating: 5,
-          comment: "பயிர் வளர்ச்சி நன்றாக உள்ளது, தரம் மிகவும் அருமை.",
-        },
-        {
-          rating: 4,
-          comment: `${productShortName} worked well on our farm. Packaging was leak-proof.`,
-        },
-        {
-          rating: 5,
-          comment:
-            "Kettikatti packing super, field la nalla result theriyuthu.",
-        },
-        {
-          rating: 5,
-          comment: "किफायती और असरदार कृषि उत्पाद, फसल में अच्छा सुधार दिखा।",
-        },
-        {
-          rating: 5,
-          comment:
-            "Very genuine AgriEra product. Farmers can buy without hesitation.",
-        },
-        {
-          rating: 4,
-          comment: "Good quality and value for money for seasonal crops.",
-        },
-        {
-          rating: 5,
-          comment: "விவசாயத்திற்கு மிகவும் பயனுள்ளதாக உள்ளது. விரைவான டெலிவரி.",
-        },
-        {
-          rating: 5,
-          comment: "Repeat order pannen, consistently good quality.",
-        },
-        {
-          rating: 5,
-          comment: "फसल की पैदावार और गुणवत्ता दोनों में बढ़िया फर्क दिखा।",
-        },
-        {
-          rating: 4,
-          comment: "Prompt dispatch and clear usage instructions on the pack.",
-        },
-        {
-          rating: 5,
-          comment:
-            "Nalla effective ah iruku, crop growth romba healthy ah iruku.",
-        },
-        {
-          rating: 5,
-          comment:
-            "Original product received on time. Happy with AgriEra service.",
-        },
-        {
-          rating: 5,
-          comment: "மண் வளம் மற்றும் செடி ஆரோக்கியத்திற்கு சிறந்தது.",
-        },
-        {
-          rating: 4,
-          comment:
-            "Easy to use and reliable results across our vegetable plots.",
-        },
+      const fiveStarTemplates: string[] = [
+        `${productShortName} super result! Good quality and fast delivery.`,
+        "डिलीवरी फास्ट थी, पैकिंग एकदम सही थी।",
+        "பயிர் வளர்ச்சி நன்றாக உள்ளது, தரம் மிகவும் அருமை.",
+        "Kettikatti packing super, field la nalla result theriyuthu.",
+        "किफायती और असरदार कृषि उत्पाद, फसल में अच्छा सुधार दिखा।",
+        "Very genuine AgriEra product. Farmers can buy without hesitation.",
+        "விவசாயத்திற்கு மிகவும் பயனுள்ளதாக உள்ளது. விரைவான டெலிவரி.",
+        "Repeat order pannen, consistently good quality.",
+        "फसल की पैदावार और गुणवत्ता दोनों में बढ़िया फर्क दिखा।",
+        "Nalla effective ah iruku, crop growth romba healthy ah iruku.",
+        "Original product received on time. Happy with AgriEra service.",
+        "மண் வளம் மற்றும் செடி ஆரோக்கியத்திற்கு சிறந்தது.",
+      ];
+      const fourStarTemplates: string[] = [
+        `${productShortName} worked well on our farm. Packaging was leak-proof.`,
+        "Good quality and value for money for seasonal crops.",
+        "Prompt dispatch and clear usage instructions on the pack.",
+        "Easy to use and reliable results across our vegetable plots.",
       ];
 
       const topUpToCreate: Array<{
@@ -3309,7 +3287,7 @@ async function main() {
       let reviewerCursor = 0;
       while (
         topUpToCreate.length < needed &&
-        reviewerCursor < INDIAN_REVIEWERS.length * 3
+        reviewerCursor < INDIAN_REVIEWERS.length * 5
       ) {
         const reviewer =
           INDIAN_REVIEWERS[
@@ -3343,11 +3321,11 @@ async function main() {
 
         if (existingUserIds.has(farmerUser.id)) continue;
 
-        const tpl =
-          templates[
-            (topUpToCreate.length + Math.floor(rng() * templates.length)) %
-              templates.length
-          ];
+        const assignedRating = ratingPool[topUpToCreate.length] ?? 5;
+        const pool =
+          assignedRating === 5 ? fiveStarTemplates : fourStarTemplates;
+        const comment =
+          pool[(topUpToCreate.length + Math.floor(rng() * pool.length)) % pool.length];
         const daysAgo = 1 + Math.floor(rng() * 60);
         const minutesOffset = Math.floor(rng() * 1440);
         const createdAt = new Date(
@@ -3357,8 +3335,8 @@ async function main() {
         topUpToCreate.push({
           userId: farmerUser.id,
           productId: product.id,
-          rating: tpl.rating,
-          comment: tpl.comment,
+          rating: assignedRating,
+          comment,
           createdAt,
           updatedAt: createdAt,
         });
