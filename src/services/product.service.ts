@@ -30,6 +30,13 @@ export class ProductService {
       throw new AppError('Product not found', 404);
     }
 
+    const { attributes: ensuredAttrs, changed: skuBackfilled } =
+      await this.ensureUniqueSkusInAttributes(product.title, product.slug, product.attributes, product.id);
+    if (skuBackfilled) {
+      await productRepository.update(product.id, { attributes: ensuredAttrs });
+      product = { ...product, attributes: ensuredAttrs as any };
+    }
+
     return {
       ...product,
       numReviews: product.reviews?.length || 0,
@@ -61,6 +68,77 @@ export class ProductService {
       }
     }
     return skus;
+  }
+
+  private toSkuToken(value: string, maxLen: number = 18): string {
+    return value
+      .toUpperCase()
+      .replace(/[^A-Z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, maxLen)
+      .replace(/-+$/g, '');
+  }
+
+  private async ensureUniqueSkusInAttributes(
+    title: string,
+    slug: string,
+    attributes: unknown,
+    excludeProductId?: string
+  ): Promise<{ attributes: Record<string, unknown>; changed: boolean }> {
+    const attrs: Record<string, unknown> =
+      attributes && typeof attributes === 'object' ? { ...(attributes as Record<string, unknown>) } : {};
+
+    const usedSkus = new Set<string>();
+    const otherProducts = await prisma.product.findMany({
+      where: excludeProductId ? { id: { not: excludeProductId } } : undefined,
+      select: { attributes: true },
+    });
+    for (const other of otherProducts) {
+      for (const s of this.extractSkusFromAttributes(other.attributes)) {
+        usedSkus.add(s.toLowerCase());
+      }
+    }
+
+    const claimUniqueSku = (preferred: string): string => {
+      const clean = this.toSkuToken(preferred, 28) || 'AGR-ITEM';
+      let candidate = clean;
+      let counter = 2;
+      while (usedSkus.has(candidate.toLowerCase())) {
+        candidate = `${clean}-${counter}`;
+        counter++;
+      }
+      usedSkus.add(candidate.toLowerCase());
+      return candidate;
+    };
+
+    let changed = false;
+    const baseToken = this.toSkuToken(slug || title, 18) || 'PRODUCT';
+    const basePrefix = baseToken.startsWith('AGR-') ? baseToken : `AGR-${baseToken}`;
+
+    if (typeof attrs.sku !== 'string' || !attrs.sku.trim()) {
+      attrs.sku = claimUniqueSku(basePrefix);
+      changed = true;
+    } else {
+      usedSkus.add(attrs.sku.trim().toLowerCase());
+    }
+
+    if (Array.isArray(attrs.variants) && attrs.variants.length > 0) {
+      const nextVariants = attrs.variants.map((variant, idx) => {
+        if (!variant || typeof variant !== 'object') return variant;
+        const vObj = { ...(variant as Record<string, unknown>) };
+        if (typeof vObj.sku === 'string' && vObj.sku.trim()) {
+          usedSkus.add(vObj.sku.trim().toLowerCase());
+          return vObj;
+        }
+        const sizeToken = this.toSkuToken(String(vObj.packSize || vObj.label || idx + 1), 10) || String(idx + 1);
+        vObj.sku = claimUniqueSku(`${basePrefix}-${sizeToken}`);
+        changed = true;
+        return vObj;
+      });
+      attrs.variants = nextVariants;
+    }
+
+    return { attributes: attrs, changed };
   }
 
   private async validateUniqueSkus(attributes: unknown, excludeProductId?: string) {
@@ -104,9 +182,17 @@ export class ProductService {
       throw new AppError('A product with this slug already exists', 400);
     }
 
-    await this.validateUniqueSkus(input.attributes);
+    const { attributes: ensuredAttributes } = await this.ensureUniqueSkusInAttributes(
+      input.title,
+      input.slug,
+      input.attributes
+    );
+    await this.validateUniqueSkus(ensuredAttributes);
 
-    const created = await productRepository.create(input);
+    const created = await productRepository.create({
+      ...input,
+      attributes: ensuredAttributes,
+    });
     emitProductCreated(created);
     return created;
   }
@@ -139,11 +225,22 @@ export class ProductService {
       }
     }
 
-    if (input.attributes !== undefined) {
-      await this.validateUniqueSkus(input.attributes, id);
+    let nextAttributes = input.attributes;
+    if (nextAttributes !== undefined || !this.extractSkusFromAttributes(existing.attributes).length) {
+      const ensured = await this.ensureUniqueSkusInAttributes(
+        input.title ?? existing.title,
+        input.slug ?? existing.slug,
+        nextAttributes !== undefined ? nextAttributes : existing.attributes,
+        id
+      );
+      nextAttributes = ensured.attributes;
+      await this.validateUniqueSkus(nextAttributes, id);
     }
 
-    const updated = await productRepository.update(id, input);
+    const updated = await productRepository.update(id, {
+      ...input,
+      ...(nextAttributes !== undefined ? { attributes: nextAttributes } : {}),
+    });
     emitProductUpdated(updated);
     return updated;
   }

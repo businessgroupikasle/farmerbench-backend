@@ -112,7 +112,7 @@ OBJECTIVES:
 4. AgriEra Website FAQs:
    - Orders: Browse products -> click "Add to Bag" -> Go to Cart / Checkout.
    - Delivery: Pan-India delivery via postal code coverage. Tracking available in dashboard.
-   - Support: For damaged goods or queries, contact support@AgriEra.in or call support within 48 hours.
+   - Support: For damaged goods or queries, contact support@agriera.in or call support within 48 hours.
    - Farm Services: We offer Farm Development, Well Development, Drip Irrigation, and Farm Consultancy.
 
 VERIFIED DATABASE PRODUCTS (Source of Truth):
@@ -312,7 +312,7 @@ RESPONSE STYLE:
 - 🚜 **Well & Borewell Planning**: நீர் ஆதார மேம்பாடு.
 - 👨‍🌾 **Farm Consultancy**: வேளாண் வல்லுநர்களின் நேரடி ஆலோசனை.
 
-எங்கள் **Services** பக்கத்திற்குச் சென்று உங்கள் தேவையைப் பதிவு செய்யலாம் அல்லது support@AgriEra.in வழியாக எங்களைத் தொடர்பு கொள்ளலாம்!`;
+எங்கள் **Services** பக்கத்திற்குச் சென்று உங்கள் தேவையைப் பதிவு செய்யலாம் அல்லது support@agriera.in வழியாக எங்களைத் தொடர்பு கொள்ளலாம்!`;
     }
 
     // If products were found in PostgreSQL
